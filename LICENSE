@@ -29,3 +29,7 @@ Copyright (c) Piotr Machowski, MIT License.
 
 The map decryption method follows vacuum-map-parser-xiaomi (Apache-2.0,
 Aron Kahrs, maksp86, Alexander Vassilyevsky); it is reimplemented here.
+
+Dreame map layouts and the per-model map keys (custom_components/glow_vacuum_map/dreame_keys.json)
+follow Tasshack/dreame-vacuum, Copyright (c) 2022 Tasshack, MIT License, and
+vacuum-map-parser-dreame (Apache-2.0, Piotr Machowski).

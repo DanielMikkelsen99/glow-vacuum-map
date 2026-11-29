@@ -11,13 +11,19 @@ Built as a cloud-only alternative to [Xiaomi Cloud Map Extractor](https://github
 
 ## Supported vacuums
 
-Xiaomi's own models (`xiaomi.vacuum.*`), e.g. Xiaomi Robot Vacuum X20 Pro (`xiaomi.vacuum.d102gl`), X20 Max, X10+, S20+, H40/H50. Roborock, Dreame and Viomi models use other map formats and are not supported yet (the config flow warns).
+| Robot | App / account | How |
+|---|---|---|
+| Xiaomi's own (`xiaomi.vacuum.*`), e.g. X20 Pro, X20 Max, X10+, S20+, H40/H50 | Xiaomi Home | Built in: log in with your Xiaomi account |
+| Dreame (`dreame.vacuum.*`), e.g. L10s, L20, W10, D10 | Xiaomi Home | Built in: log in with your Xiaomi account; encrypted maps of 700+ models are decoded |
+| Dreame, MOVA and Trouver | Dreamehome / MOVAhome | Via the [Dreame Vacuum](https://github.com/Tasshack/dreame-vacuum) integration: set it up first, then pick *Dreamehome / MOVAhome* when adding Glow Vacuum Map. The Dreame cloud blocks ordinary HTTPS clients, so its login is left to that integration and the map is read from it |
+
+Roborock and Viomi use other map formats and are not supported yet.
 
 ## Install
 
 1. Marketplace (HACS) → ⋮ → Custom repositories → `DanielMikkelsen99/glow-vacuum-map`, type *Integration* → Download → restart Home Assistant.
 2. Settings → Devices & services → Add integration → **Glow Vacuum Map**.
-3. Log in: reuse the login of an existing Xiaomi Cloud Map Extractor entry, username/password, or the QR code. Xiaomi often e-mails a code the first time; type it in.
+3. Log in: reuse the login of an existing Xiaomi Cloud Map Extractor entry, username/password, or the QR code. Xiaomi often e-mails a code the first time; type it in. For a robot in the Dreamehome / MOVAhome app pick that option instead (the Dreame Vacuum integration must be set up).
 4. Pick the vacuum. Optionally choose its vacuum entity (found automatically for the official *Xiaomi Home* integration) — the map then refreshes every 5 s as soon as it starts cleaning.
 
 The card is served by the integration itself; there is no separate dashboard resource to add.
@@ -67,7 +73,8 @@ If a map does not decode, download the diagnostics (Settings → Devices & servi
 ## Development
 
 ```
-python3 tests/test_mapdata.py     # decryption, parser, PNG (needs Pillow + cryptography)
+python3 tests/test_mapdata.py     # Xiaomi: decryption, parser, PNG (needs Pillow + cryptography)
+python3 tests/test_dreame.py      # Dreame: encrypted files, v3 layout, the Dreame Vacuum bridge (numpy)
 node tests/js/card.test.js        # the card in headless Chrome (Playwright)
 ```
 
@@ -75,6 +82,6 @@ node tests/js/card.test.js        # the card in headless Chrome (Playwright)
 
 ## Kort fortalt på dansk
 
-Integrationen henter støvsugerens kort fra Xiaomi-skyen, så der skal ikke bruges IP-adresse eller token. Installér via Marketplace som brugerdefineret repository, tilføj integrationen *Glow Vacuum Map*, log ind (evt. med koden Xiaomi sender på mail) og vælg støvsugeren. Kortet `custom:glow-vacuum-map-card` viser kortet i 2D eller 3D, og i Glow Floorplan flytter støvsuger-ikonet sig nu live rundt på plantegningen.
+Integrationen henter Xiaomi- og Dreame-støvsugeres kort fra skyen, så der skal ikke bruges IP-adresse eller token. Installér via Marketplace som brugerdefineret repository, tilføj integrationen *Glow Vacuum Map*, log ind (evt. med koden Xiaomi sender på mail) og vælg støvsugeren. Kortet `custom:glow-vacuum-map-card` viser kortet i 2D eller 3D, og i Glow Floorplan flytter støvsuger-ikonet sig nu live rundt på plantegningen.
 
 MIT licence.

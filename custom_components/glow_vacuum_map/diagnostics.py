@@ -20,6 +20,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
         "entry": async_redact_data(dict(entry.data), REDACT),
         "options": dict(entry.options),
         "model": coord.model,
+        "source": coord.source,
         "map_prop": coord.map_prop,
         "status_prop": coord.status_prop,
         "vacuum_entity": coord.vacuum_entity,

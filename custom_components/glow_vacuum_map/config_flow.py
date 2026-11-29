@@ -36,12 +36,16 @@ from .cloud import (
     XiaomiCloudError,
 )
 from .const import (
+    CONF_BRIDGE_ENTRY,
     CONF_DID,
     CONF_MODEL,
     CONF_OWNER,
     CONF_SERVER,
     CONF_SESSION,
+    CONF_SOURCE,
     DEFAULTS,
+    DREAME_DOMAIN,
+    SOURCE_BRIDGE,
     DOMAIN,
     OPT_DARK,
     OPT_INTERVAL_ACTIVE,
@@ -82,10 +86,37 @@ class GlowVacuumMapFlow(ConfigFlow, domain=DOMAIN):
     # ------------------------------------------------------------------ start
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        options = ["auth_credentials", "auth_qr"]
+        options = ["auth_credentials", "auth_qr", "dreame_bridge"]
         if self._extractor_credentials():
             options.insert(0, "auth_import")
         return self.async_show_menu(step_id="user", menu_options=options)
+
+    # ------------------------------------------------------------------ Dreamehome / MOVAhome
+
+    async def async_step_dreame_bridge(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Robots in the Dreamehome / MOVAhome apps: read the map from the Dreame Vacuum integration."""
+        entries = self.hass.config_entries.async_loaded_entries(DREAME_DOMAIN)
+        if not entries:
+            return self.async_abort(reason="no_dreame_vacuum")
+        if user_input is None and len(entries) > 1:
+            opts = [SelectOptionDict(value=e.entry_id, label=e.title) for e in entries]
+            return self.async_show_form(
+                step_id="dreame_bridge",
+                data_schema=vol.Schema({vol.Required(CONF_BRIDGE_ENTRY): SelectSelector(
+                    SelectSelectorConfig(options=opts, mode=SelectSelectorMode.LIST))}),
+            )
+        eid = user_input[CONF_BRIDGE_ENTRY] if user_input else entries[0].entry_id
+        entry = next(e for e in entries if e.entry_id == eid)
+        coord = self.hass.data.get(DREAME_DOMAIN, {}).get(eid)
+        info = getattr(getattr(coord, "device", None), "info", None)
+        model = getattr(info, "model", None) or entry.data.get("model") or "dreame.vacuum"
+        did = str(entry.data.get("did") or entry.unique_id or eid)
+        await self.async_set_unique_id(f"dreame_{did}")
+        self._abort_if_unique_id_configured()
+        return self.async_create_entry(
+            title=entry.title,
+            data={CONF_SOURCE: SOURCE_BRIDGE, CONF_BRIDGE_ENTRY: eid, CONF_DID: did, CONF_MODEL: model},
+        )
 
     def _extractor_credentials(self) -> tuple[str, str] | None:
         """Login from an existing Xiaomi Cloud Map Extractor entry, if there is one."""

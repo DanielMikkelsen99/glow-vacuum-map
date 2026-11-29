@@ -22,8 +22,12 @@ from .const import (
     ACTIVE_STATES,
     CONF_DID,
     CONF_MODEL,
+    CONF_BRIDGE_ENTRY,
     CONF_SESSION,
+    CONF_SOURCE,
     DEFAULTS,
+    DREAME_DOMAIN,
+    SOURCE_BRIDGE,
     DOMAIN,
     MAP_PROP_EXCEPTIONS,
     OPT_INTERVAL_ACTIVE,
@@ -35,6 +39,7 @@ from .const import (
     STATUS_PROP_DEFAULT,
     STATUS_PROP_EXCEPTIONS,
 )
+from . import dreame
 from .mapdata import VacuumMap, decrypt_map, parse_payload, parse_position_prop, parse_room_names
 
 _LOGGER = logging.getLogger(__name__)
@@ -64,12 +69,18 @@ class MapCoordinator(DataUpdateCoordinator[MapState]):
         self._room_names_at = 0.0
         self._state = MapState()
         self._idle_fetches = 0
-        self.cloud = XiaomiCloud.restore(
-            CloudSession.from_dict(entry.data[CONF_SESSION]),
-            lambda: async_create_clientsession(hass),
-            entry.data.get("username"),
-            entry.data.get("password"),
-        )
+        self.source: str = entry.data.get(CONF_SOURCE, "cloud")
+        self.is_dreame = self.model.startswith(("dreame.", "mova.", "trouver.")) or self.source == SOURCE_BRIDGE
+        if self.is_dreame and self.source != SOURCE_BRIDGE:
+            self.status_prop = (2, 1, None)  # Dreame: active states listed in dreame.ACTIVE_STATES
+        self.cloud: XiaomiCloud | None = None
+        if self.source != SOURCE_BRIDGE:
+            self.cloud = XiaomiCloud.restore(
+                CloudSession.from_dict(entry.data[CONF_SESSION]),
+                lambda: async_create_clientsession(hass),
+                entry.data.get("username"),
+                entry.data.get("password"),
+            )
         super().__init__(
             hass, _LOGGER, name=f"{DOMAIN} {self.did}", config_entry=entry,
             update_interval=timedelta(seconds=self._opt(OPT_INTERVAL_IDLE)),
@@ -86,6 +97,11 @@ class MapCoordinator(DataUpdateCoordinator[MapState]):
         if ent := self.entry.options.get(OPT_VACUUM_ENTITY):
             return ent
         ereg = er.async_get(self.hass)
+        if self.source == SOURCE_BRIDGE:
+            for e in er.async_entries_for_config_entry(ereg, self.entry.data[CONF_BRIDGE_ENTRY]):
+                if e.domain == "vacuum":
+                    return e.entity_id
+            return None
         dreg = dr.async_get(self.hass)
         for dev in dreg.devices.values():
             if any(self.did in str(ident[1]).split("_") or str(ident[1]) == self.did for ident in dev.identifiers):
@@ -126,6 +142,10 @@ class MapCoordinator(DataUpdateCoordinator[MapState]):
     # ------------------------------------------------------------------ update
 
     async def _async_update_data(self) -> MapState:
+        if self.source == SOURCE_BRIDGE:
+            return await self._update_bridge()
+        if self.is_dreame:
+            return await self._update_dreame_cloud()
         s = self._state
         now = time.time()
         props = [self.map_prop, PROP_POSE]
@@ -142,8 +162,7 @@ class MapCoordinator(DataUpdateCoordinator[MapState]):
         except FailedConnectionError as err:
             raise UpdateFailed(f"Xiaomi cloud: {err}") from err
         if active is None:
-            st = values.get(self.status_prop[:2])
-            active = st is not None and st not in self.status_prop[2]
+            active = self._status_active(values.get(self.status_prop[:2]))
         if need_names and PROP_ROOMS in values:
             self._room_names = parse_room_names(values[PROP_ROOMS]) or self._room_names
             self._room_names_at = now
@@ -201,6 +220,135 @@ class MapCoordinator(DataUpdateCoordinator[MapState]):
         fast = s.active or self._idle_fetches <= 3
         self.update_interval = timedelta(seconds=self._opt(OPT_INTERVAL_ACTIVE if fast else OPT_INTERVAL_IDLE))
         return s
+
+    def _status_active(self, st) -> bool:
+        if st is None:
+            return False
+        if self.status_prop[2] is None:  # Dreame
+            return st in dreame.ACTIVE_STATES
+        return st not in self.status_prop[2]
+
+    def _finish(self, s: MapState, active: bool, now: float) -> MapState:
+        if s.vmap is not None and not s.robot and s.vmap.charger:
+            s.robot = {**s.vmap.charger}
+        s.room = s.vmap.room_at(s.robot["x"], s.robot["y"]) if (s.vmap and s.robot) else None
+        s.active = bool(active)
+        s.updated = now
+        if s.active:
+            self._idle_fetches = 0
+        else:
+            self._idle_fetches += 1
+        fast = s.active or self._idle_fetches <= 3
+        self.update_interval = timedelta(seconds=self._opt(OPT_INTERVAL_ACTIVE if fast else OPT_INTERVAL_IDLE))
+        return s
+
+    # ------------------------------------------------------------------ Dreame on a Xiaomi Home account
+
+    async def _update_dreame_cloud(self) -> MapState:
+        s = self._state
+        now = time.time()
+        active = self._is_active_from_entity()
+        try:
+            if active is None:
+                vals = await self._with_login(lambda: self.cloud.get_props(self.did, [(2, 1)]))
+                active = self._status_active(vals.get((2, 1)))
+            raw, key, info = await self._with_login(self._dreame_fetch)
+        except ConfigEntryAuthFailed:
+            raise
+        except FailedConnectionError as err:
+            if s.vmap is None:
+                raise UpdateFailed(f"Xiaomi cloud: {err}") from err
+            return self._finish(s, bool(active), now)
+        s.debug = {"request": info}
+        if raw:
+            h = hashlib.sha1(raw if isinstance(raw, bytes) else raw.encode()).hexdigest()
+            if h != s.raw_hash:
+                try:
+                    binary = await self.hass.async_add_executor_job(dreame.decode_raw, raw, self.model, key)
+                    vmap = await self.hass.async_add_executor_job(dreame.parse_binary, binary)
+                except Exception as err:  # noqa: BLE001
+                    s.debug["parse_error"] = repr(err)
+                    if s.vmap is None:
+                        raise UpdateFailed(f"Could not decode the Dreame map ({err}); see diagnostics") from err
+                else:
+                    s.vmap, s.raw_hash, s.map_changed, s.robot = vmap, h, now, vmap.robot
+                    s.debug["payload_keys"] = vmap.stats.get("keys")
+        elif s.vmap is None:
+            raise UpdateFailed("The vacuum sent no map (is it online?)")
+        return self._finish(s, bool(active), now)
+
+    async def _dreame_fetch(self) -> tuple[bytes | str | None, str | None, dict]:
+        """Ask the robot (through the cloud) for a full map; returns (data, key, debug)."""
+        req = {"req_type": 1, "frame_type": "I", "force_type": 1}
+        r = await self.cloud.call(
+            f"/v2/home/rpc/{self.did}",
+            {"method": "action", "params": {"did": self.did, "siid": 6, "aiid": 1,
+                                             "in": [{"piid": 2, "value": json.dumps(req, separators=(",", ":"))}]}},
+        )
+        res = (r or {}).get("result") or {}
+        out = res.get("out") if isinstance(res, dict) else None
+        obj = inline = None
+        for prop in out or []:
+            v, piid = prop.get("value"), prop.get("piid")
+            if v in (None, ""):
+                continue
+            if piid == 3:
+                obj = v
+            elif piid == 1:
+                inline = v
+            elif piid == 13 and not (obj or inline):
+                parts = str(v).split(",")
+                if parts[0] == "0" and len(parts) > 1:
+                    inline = parts[1]
+                elif len(parts) > 1:
+                    obj = ",".join(parts[1:])
+        if not obj and not inline:
+            vals = await self.cloud.get_props(self.did, [(6, 3)])
+            v = vals.get((6, 3))
+            if v:
+                try:
+                    v = json.loads(v)[0] if str(v).startswith("[") else v
+                except ValueError:
+                    pass
+                obj = v
+        info = {"code": res.get("code") if isinstance(res, dict) else None, "object": bool(obj), "inline": bool(inline)}
+        if inline:
+            return inline, None, info
+        if not obj:
+            return None, None, info
+        name, _, key = str(obj).partition(",")
+        url = await self.cloud.get_file_url(name)
+        info["object_name"] = name
+        if not url:
+            return None, None, info
+        return await self.cloud.download(url), (key or None), info
+
+    # ------------------------------------------------------------------ Dreamehome / MOVAhome via the Dreame Vacuum integration
+
+    async def _update_bridge(self) -> MapState:
+        s = self._state
+        now = time.time()
+        coord = self.hass.data.get(DREAME_DOMAIN, {}).get(self.entry.data[CONF_BRIDGE_ENTRY])
+        device = getattr(coord, "device", None) if coord else None
+        status = getattr(device, "status", None)
+        md = getattr(status, "current_map", None) if status else None
+        if md is None:
+            if s.vmap is None:
+                raise UpdateFailed("Dreame Vacuum has no map yet (is it loaded and logged in?)")
+            return self._finish(s, bool(self._is_active_from_entity()), now)
+        key = (id(md), getattr(md, "frame_id", None), getattr(md, "last_updated", None), getattr(md, "timestamp_ms", None),
+               getattr(getattr(md, "robot_position", None), "x", None), getattr(getattr(md, "robot_position", None), "y", None))
+        if key != s.raw_hash:
+            try:
+                vmap = await self.hass.async_add_executor_job(dreame.from_tasshack, md)
+            except Exception as err:  # noqa: BLE001
+                s.debug = {"parse_error": repr(err)}
+                if s.vmap is None:
+                    raise UpdateFailed(f"Could not read the Dreame Vacuum map ({err})") from err
+            else:
+                s.vmap, s.raw_hash, s.map_changed, s.robot = vmap, key, now, vmap.robot
+                s.debug = {"source": "dreame_vacuum", "rooms": len(vmap.rooms)}
+        return self._finish(s, bool(self._is_active_from_entity()), now)
 
     def _obj_name(self, value: Any) -> str:
         uid = self.cloud.user_id

@@ -7,7 +7,8 @@
       "cloud_login_error": "Kunne ikke logge ind i Xiaomi-skyen.",
       "qr_code_unavailable": "Xiaomi udleverede ingen QR-kode. Prøv igen, eller brug brugernavn og adgangskode.",
       "cannot_connect": "QR-login blev ikke gennemført. Prøv igen.",
-      "reauth_successful": "Logget ind igen."
+      "reauth_successful": "Logget ind igen.",
+      "no_dreame_vacuum": "Installér og sæt først Dreame Vacuum-integrationen op (github.com/Tasshack/dreame-vacuum) med din Dreamehome- eller MOVAhome-konto, og prøv så igen."
     },
     "error": {
       "cloud_login_error": "Kunne ikke logge ind. Tjek e-mail/telefon/ID og adgangskode.",
@@ -20,11 +21,12 @@
     "step": {
       "user": {
         "title": "Log ind i Xiaomi-skyen",
-        "description": "Kortet hentes fra skyen, så der skal ikke bruges IP-adresse eller token.",
+        "description": "Kortet hentes fra skyen, så der skal ikke bruges IP-adresse eller token. Xiaomi- og Dreame-robotter i Xiaomi Home-appen: log ind med din Xiaomi-konto. Robotter i Dreamehome- eller MOVAhome-appen: sæt først Dreame Vacuum-integrationen op, og vælg så den mulighed.",
         "menu_options": {
           "auth_import": "Brug login fra Xiaomi Cloud Map Extractor",
           "auth_credentials": "Brugernavn og adgangskode",
-          "auth_qr": "QR-kode"
+          "auth_qr": "QR-kode",
+          "dreame_bridge": "Dreamehome / MOVAhome-appen (via Dreame Vacuum-integrationen)"
         }
       },
       "reauth_method": {
@@ -71,6 +73,12 @@
       "reauth_confirm": {
         "title": "Xiaomi-login er udløbet",
         "description": "Xiaomi vil have dig til at logge ind igen (ofte en ny kode på e-mail)."
+      },
+      "dreame_bridge": {
+        "title": "Dreame Vacuum",
+        "data": {
+          "bridge_entry": "Robot"
+        }
       }
     }
   },
