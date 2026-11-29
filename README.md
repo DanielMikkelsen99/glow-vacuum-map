@@ -1,5 +1,9 @@
 # Glow Vacuum Map
 
+![The robot driving on Glow Floorplan and on the vacuum map in 2D and 3D](images/demo.gif)
+
+📖 **Step-by-step guide: [English](GUIDE.md) · [Dansk](GUIDE.da.md)** — install, log in and get the robot on your Glow Floorplan.
+
 Live map of your Xiaomi robot vacuum in Home Assistant — **straight from the Xiaomi cloud**. No IP address, no token, no LAN connection to the robot, so it keeps working when the vacuum changes IP or sits on its own IoT network.
 
 - **2D and 3D** map card: rooms in colour, walls you can turn and zoom around in 3D, the path, no-go zones, the dock and the robot moving live.
@@ -42,7 +46,7 @@ glow_layout: dashboard-forside   # optional: show Glow Floorplan devices on the 
 | `entity` | – | The map's position sensor (or the vacuum entity) |
 | `view` | `2d` | Start in `2d` or `3d` |
 | `view_toggle` | `true` | Show the 2D/3D button |
-| `rotate` | `0` | Turn the map 0/90/180/270° |
+| `rotate` | `auto` | `auto` turns the map to face like your Glow plan (with `glow_layout`), or 0/90/180/270° |
 | `wall_height` | `0.8` | Wall height in 3D, metres |
 | `robot_scale` | `1.6` | Draw the robot larger than life so it is easy to spot |
 | `show_path` / `show_names` / `show_zones` | `true` | |

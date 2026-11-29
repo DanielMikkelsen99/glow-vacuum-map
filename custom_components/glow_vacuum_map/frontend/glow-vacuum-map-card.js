@@ -7,7 +7,8 @@
  * No dependencies; drawn on a <canvas> with an orthographic "dollhouse" camera.
  */
 
-const GVM_VERSION = "0.2.0";
+(() => {
+const GVM_VERSION = "0.2.1";
 const GVM_TAG = "glow-vacuum-map-card";
 const GVM_EDITOR_TAG = "glow-vacuum-map-card-editor";
 
@@ -257,7 +258,7 @@ class GlowVacuumMapCard extends HTMLElement {
     const old = this._config;
     this._config = {
       view: "2d", view_toggle: true, wall_height: 0.8, show_path: true, show_names: true, show_zones: true,
-      theme: "auto", glow_devices: "active", rotate: 0, ...config,
+      theme: "auto", glow_devices: "active", ...config,
     };
     if (!old || old.entity !== config.entity) {
       this._data = null;
@@ -354,7 +355,8 @@ class GlowVacuumMapCard extends HTMLElement {
       const floors = card.floors || [{ name: "", rooms: card.rooms, devices: card.devices }];
       this._glow = { floors };
       this._calibrateGlow();
-      this._render();
+      if (!this._camTouched) this._cam = null;
+      this._resize();
     } catch (e) {
       this._glow = { error: (e && e.message) || String(e), floors: [] };
     }
@@ -470,8 +472,17 @@ class GlowVacuumMapCard extends HTMLElement {
 
   /* ---------------- camera & gestures ---------------- */
 
+  /** Rotation: a number, or "auto" (default with glow_layout) = turn the map the way the Glow plan faces. */
+  _rotation() {
+    const r = this._config.rotate;
+    if (r !== undefined && r !== "auto") return Number(r) || 0;
+    const g = this._glow && this._glow.match;
+    if (g && g.cal && g.cal.mirror) return g.cal.angle; // robot maps have y up; mirrored fit = a pure turn on screen
+    return 0;
+  }
+
   _defaultCam() {
-    const rot = Number(this._config.rotate || 0);
+    const rot = this._rotation();
     return this._view === "3d"
       ? { yaw: rot - 22, pitch: 52, zoom: 1, panX: 0, panY: 0 }
       : { yaw: rot, pitch: 90, zoom: 1, panX: 0, panY: 0 };
@@ -565,7 +576,10 @@ class GlowVacuumMapCard extends HTMLElement {
     if (!this._canvas || !this._data) return;
     const w = this._wrap.clientWidth || 400;
     const m = this._data.map;
-    const ar = this._config.aspect_ratio ? Number(this._config.aspect_ratio) : Math.max(0.55, Math.min(1.5, m.height / m.width));
+    const rad = (this._rotation() * Math.PI) / 180;
+    const rw = Math.abs(m.width * Math.cos(rad)) + Math.abs(m.height * Math.sin(rad));
+    const rh = Math.abs(m.width * Math.sin(rad)) + Math.abs(m.height * Math.cos(rad));
+    const ar = this._config.aspect_ratio ? Number(this._config.aspect_ratio) : Math.max(0.55, Math.min(1.5, rh / rw));
     const h = this._config.height ? Number(this._config.height) : Math.round(w * (this._view === "3d" ? Math.max(0.62, ar * 0.85) : ar));
     this._wrap.style.height = `${h}px`;
     const dpr = Math.min(2.5, window.devicePixelRatio || 1);
@@ -870,7 +884,7 @@ class GlowVacuumMapCardEditor extends HTMLElement {
         <label>Kort (position-sensor)<select data-k="entity">${sensors.map((s) => opt(s.entity_id, s.attributes.friendly_name || s.entity_id, c.entity)).join("")}</select></label>
         <label>Titel<input data-k="title" value="${c.title || ""}"></label>
         <label>Standardvisning<select data-k="view">${opt("2d", "2D", c.view || "2d")}${opt("3d", "3D", c.view)}</select></label>
-        <label>Drej kortet (grader)<select data-k="rotate">${[0, 90, 180, 270].map((v) => opt(v, v + "°", c.rotate || 0)).join("")}</select></label>
+        <label>Drej kortet<select data-k="rotate">${opt("auto", "Automatisk (som Glow-plantegningen)", c.rotate ?? "auto")}${[0, 90, 180, 270].map((v) => opt(v, v + "°", c.rotate ?? "auto")).join("")}</select></label>
         <label>Væghøjde i 3D (m)<input type="number" step="0.1" min="0.2" max="2.5" data-k="wall_height" value="${c.wall_height ?? 0.8}"></label>
         <label>Glow Floorplan-dashboard (vis enheder på kortet)<input data-k="glow_layout" placeholder="fx dashboard-forside" value="${c.glow_layout || ""}"></label>
         <label>Glow-enheder<select data-k="glow_devices">${opt("active", "Kun dem der er tændt/kører", c.glow_devices || "active")}${opt("all", "Alle", c.glow_devices)}${opt("none", "Ingen", c.glow_devices)}</select></label>
@@ -879,7 +893,7 @@ class GlowVacuumMapCardEditor extends HTMLElement {
       el.addEventListener("change", () => {
         const k = el.dataset.k;
         let v = el.value;
-        if (k === "rotate" || k === "wall_height") v = Number(v);
+        if (k === "wall_height" || (k === "rotate" && v !== "auto")) v = Number(v);
         const cfg = { ...this._config };
         if (v === "" || v === undefined) delete cfg[k]; else cfg[k] = v;
         this._config = cfg;
@@ -894,3 +908,4 @@ window.customCards = window.customCards || [];
 if (!window.customCards.find((c) => c.type === GVM_TAG))
   window.customCards.push({ type: GVM_TAG, name: "Glow Vacuum Map", description: "Live kort over støvsugeren i 2D og 3D – fra Xiaomi-skyen", preview: false });
 console.info(`%c GLOW-VACUUM-MAP %c v${GVM_VERSION} `, "color:#fff;background:#2f7bff;font-weight:700", "color:#2f7bff;background:#2e3442");
+})();

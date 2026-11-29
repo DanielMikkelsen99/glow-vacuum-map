@@ -401,7 +401,7 @@ def parse_payload(payload: dict, room_names: dict[int, str] | None = None) -> Va
         if not r.name and room_names and r.id in room_names:
             r.name = room_names[r.id]
         if not r.name:
-            r.name = f"Rum {r.id}"
+            r.name = f"Room {r.id}"
 
     classes = bytearray(width * height)
     for i in range(width * height):

@@ -27,6 +27,7 @@ VAC_NAMES = {
 }
 
 # plan -> vacuum mm: scale 11 mm per plan unit, turned 90°, y flipped, shifted.
+ROBOT_ROOM, DOCK_ROOM = "Stue", "Gang"
 SCALE, ANGLE, TX, TY = 11.0, math.radians(90), -6200.0, -3100.0
 RES = 50
 
@@ -91,10 +92,10 @@ def build_payload() -> dict:
                 inner = all(px[(cy + dy) * w + cx + dx] for dy in (-1, 0, 1) for dx in (-1, 0, 1))
                 if inner:
                     walls[cy * w + cx] = px[cy * w + cx]
-    stue = rooms_mm["Stue"]
+    stue = rooms_mm[ROBOT_ROOM]
     rx = sum(p[0] for p in stue) / 4
     ry = sum(p[1] for p in stue) / 4
-    gang = rooms_mm["Gang"]
+    gang = rooms_mm[DOCK_ROOM]
     cx_, cy_ = sum(p[0] for p in gang) / 4, sum(p[1] for p in gang) / 4
     path = [{"x": rx - 1200 + i * 60, "y": ry + 400 * math.sin(i / 4)} for i in range(40)]
     return {

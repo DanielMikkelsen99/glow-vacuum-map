@@ -281,7 +281,7 @@ def build_map(
     for k, s in enumerate(sorted(x for x, n in counts.items() if n >= min_cells)):
         n, b = counts[s], boxes[s]
         info = names.get(s, {})
-        r = Room(id=s, grid_id=s, name=info.get("name") or f"Rum {s}", index=k, color=ROOM_COLORS[k % len(ROOM_COLORS)], cells=n)
+        r = Room(id=s, grid_id=s, name=info.get("name") or f"Room {s}", index=k, color=ROOM_COLORS[k % len(ROOM_COLORS)], cells=n)
         r.bbox = [ox + b[0] * res, oy + b[1] * res, ox + (b[2] + 1) * res, oy + (b[3] + 1) * res]
         r.center = [ox + (sums[s][0] / n + 0.5) * res, oy + (sums[s][1] / n + 0.5) * res]
         if info.get("label"):

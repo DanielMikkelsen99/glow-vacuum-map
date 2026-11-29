@@ -71,7 +71,7 @@ def test_parse_rooms_names_and_positions():
     took = time.time() - t
     names = sorted(r.name for r in m.rooms)
     assert len(m.rooms) == 8, names
-    assert "Kitchen" in names and "Living room" in names and "Udestue" in names and "Rum 21" in names
+    assert "Kitchen" in names and "Living room" in names and "Udestue" in names and "Room 21" in names
     assert m.robot and m.charger and len(m.path) > 5 and len(m.no_go) == 1
     stue = next(r for r in m.rooms if r.name == "Living room")
     assert m.room_at(m.robot["x"], m.robot["y"]) is stue
