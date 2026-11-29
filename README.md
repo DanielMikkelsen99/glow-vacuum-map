@@ -3,7 +3,7 @@
 Live map of your Xiaomi robot vacuum in Home Assistant — **straight from the Xiaomi cloud**. No IP address, no token, no LAN connection to the robot, so it keeps working when the vacuum changes IP or sits on its own IoT network.
 
 - **2D and 3D** map card: rooms in colour, walls you can turn and zoom around in 3D, the path, no-go zones, the dock and the robot moving live.
-- **Glow Floorplan** ([glow-floorplan-card](https://github.com/DanielMikkelsen99/glow-floorplan-card) 1.10+): the vacuum icon on your floor plan follows the robot, with a trail. The two maps are lined up by matching room names — nothing to measure.
+- **Glow Floorplan** ([glow-floorplan-card](https://github.com/DanielMikkelsen99/glow-floorplan-card) 1.11+): the vacuum icon on your floor plan follows the robot, with a trail. The two maps are lined up by matching room names — nothing to measure.
 - The other way round too: the lamps and running appliances from your Glow Floorplan appear on the vacuum map.
 - A PNG **image entity** (for picture cards and notifications) and a **position sensor** (state = the room the robot is in).
 
