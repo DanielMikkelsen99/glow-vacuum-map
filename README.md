@@ -1,0 +1,80 @@
+# Glow Vacuum Map
+
+Live map of your Xiaomi robot vacuum in Home Assistant — **straight from the Xiaomi cloud**. No IP address, no token, no LAN connection to the robot, so it keeps working when the vacuum changes IP or sits on its own IoT network.
+
+- **2D and 3D** map card: rooms in colour, walls you can turn and zoom around in 3D, the path, no-go zones, the dock and the robot moving live.
+- **Glow Floorplan** ([glow-floorplan-card](https://github.com/DanielMikkelsen99/glow-floorplan-card) 1.10+): the vacuum icon on your floor plan follows the robot, with a trail. The two maps are lined up by matching room names — nothing to measure.
+- The other way round too: the lamps and running appliances from your Glow Floorplan appear on the vacuum map.
+- A PNG **image entity** (for picture cards and notifications) and a **position sensor** (state = the room the robot is in).
+
+Built as a cloud-only alternative to [Xiaomi Cloud Map Extractor](https://github.com/PiotrMachowski/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor), whose login code it reuses (MIT). The extractor asks the robot itself (on the LAN) for the name of the map file; this integration reads that name from the cloud.
+
+## Supported vacuums
+
+Xiaomi's own models (`xiaomi.vacuum.*`), e.g. Xiaomi Robot Vacuum X20 Pro (`xiaomi.vacuum.d102gl`), X20 Max, X10+, S20+, H40/H50. Roborock, Dreame and Viomi models use other map formats and are not supported yet (the config flow warns).
+
+## Install
+
+1. Marketplace (HACS) → ⋮ → Custom repositories → `DanielMikkelsen99/glow-vacuum-map`, type *Integration* → Download → restart Home Assistant.
+2. Settings → Devices & services → Add integration → **Glow Vacuum Map**.
+3. Log in: reuse the login of an existing Xiaomi Cloud Map Extractor entry, username/password, or the QR code. Xiaomi often e-mails a code the first time; type it in.
+4. Pick the vacuum. Optionally choose its vacuum entity (found automatically for the official *Xiaomi Home* integration) — the map then refreshes every 5 s as soon as it starts cleaning.
+
+The card is served by the integration itself; there is no separate dashboard resource to add.
+
+## Card
+
+```yaml
+type: custom:glow-vacuum-map-card
+entity: sensor.xiaomi_robot_vacuum_x20_pro_kort_position
+view: 2d                 # 2d (default) or 3d; the 2D/3D button switches
+glow_layout: dashboard-forside   # optional: show Glow Floorplan devices on the map
+```
+
+| Option | Default | |
+|---|---|---|
+| `entity` | – | The map's position sensor (or the vacuum entity) |
+| `view` | `2d` | Start in `2d` or `3d` |
+| `view_toggle` | `true` | Show the 2D/3D button |
+| `rotate` | `0` | Turn the map 0/90/180/270° |
+| `wall_height` | `0.8` | Wall height in 3D, metres |
+| `robot_scale` | `1.6` | Draw the robot larger than life so it is easy to spot |
+| `show_path` / `show_names` / `show_zones` | `true` | |
+| `theme` | `auto` | `day`, `night` or follow HA's dark mode |
+| `glow_layout` | – | Dashboard (url path) holding a Glow Floorplan card |
+| `glow_floor` | best match | Floor name in that card |
+| `glow_devices` | `active` | `active` (on/running), `all` or `none` |
+| `room_map` | – | `{ "robot room name": "plan room name" }` when names differ |
+| `height` / `aspect_ratio` | auto | Fixed size |
+
+3D: drag to turn and tilt, pinch or scroll to zoom, shift-drag (or two fingers) to move, double-tap to reset. Tap the robot for its controls.
+
+## Entities
+
+- `image.<name>_kort` — the map as PNG (options: scale, rotation, names, dark).
+- `sensor.<name>_kort_position` — state is the room the robot is in; attributes `x`, `y` (mm), `angle`, `moving`, `rooms`, `path_tail`, `vacuum_entity`.
+- Action `glow_vacuum_map.refresh` fetches the map now.
+
+## How it works
+
+1. MIoT property 10-1 (`map_obj_name`) is read through the cloud API (`/miotspec/prop/get`); it names the map file, e.g. `8276653789/1152154335/0`.
+2. `/v2/home/get_interim_file_url` gives a signed download URL.
+3. The file is AES-128-CBC encrypted (key derived from model and device id), then zlib-compressed JSON with a 5 cm pixel grid, rooms, dock, pose, path and zones.
+4. Polling: every 5 s while the robot cleans or returns, every 5 min when docked; unchanged files are not decoded again.
+
+If a map does not decode, download the diagnostics (Settings → Devices & services → Glow Vacuum Map → ⋮ → Download diagnostics): it lists the payload keys and pixel values without any secrets.
+
+## Development
+
+```
+python3 tests/test_mapdata.py     # decryption, parser, PNG (needs Pillow + cryptography)
+node tests/js/card.test.js        # the card in headless Chrome (Playwright)
+```
+
+---
+
+## Kort fortalt på dansk
+
+Integrationen henter støvsugerens kort fra Xiaomi-skyen, så der skal ikke bruges IP-adresse eller token. Installér via Marketplace som brugerdefineret repository, tilføj integrationen *Glow Vacuum Map*, log ind (evt. med koden Xiaomi sender på mail) og vælg støvsugeren. Kortet `custom:glow-vacuum-map-card` viser kortet i 2D eller 3D, og i Glow Floorplan flytter støvsuger-ikonet sig nu live rundt på plantegningen.
+
+MIT licence.

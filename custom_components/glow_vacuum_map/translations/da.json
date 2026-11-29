@@ -1,0 +1,111 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "Denne støvsuger er allerede sat op.",
+      "unknown": "Uventet fejl.",
+      "no_devices": "Ingen støvsugere fundet på Xiaomi-kontoen.",
+      "cloud_login_error": "Kunne ikke logge ind i Xiaomi-skyen.",
+      "qr_code_unavailable": "Xiaomi udleverede ingen QR-kode. Prøv igen, eller brug brugernavn og adgangskode.",
+      "cannot_connect": "QR-login blev ikke gennemført. Prøv igen.",
+      "reauth_successful": "Logget ind igen."
+    },
+    "error": {
+      "cloud_login_error": "Kunne ikke logge ind. Tjek e-mail/telefon/ID og adgangskode.",
+      "invalid_captcha": "Forkert kode, prøv igen.",
+      "invalid_code": "Koden blev ikke godkendt. Start forfra for at få en ny, hvis den er udløbet."
+    },
+    "progress": {
+      "wait_for_login": "Scan QR-koden med Xiaomi Home-appen, eller åbn [dette link]({login_link}):\n\n![](data:image/png;base64,{qr_image_b64})"
+    },
+    "step": {
+      "user": {
+        "title": "Log ind i Xiaomi-skyen",
+        "description": "Kortet hentes fra skyen, så der skal ikke bruges IP-adresse eller token.",
+        "menu_options": {
+          "auth_import": "Brug login fra Xiaomi Cloud Map Extractor",
+          "auth_credentials": "Brugernavn og adgangskode",
+          "auth_qr": "QR-kode"
+        }
+      },
+      "reauth_method": {
+        "title": "Log ind igen",
+        "menu_options": {
+          "auth_credentials": "Brugernavn og adgangskode",
+          "auth_qr": "QR-kode"
+        }
+      },
+      "auth_credentials": {
+        "title": "Xiaomi-konto",
+        "data": {
+          "username": "E-mail, telefon eller Xiaomi-ID",
+          "password": "Adgangskode"
+        }
+      },
+      "auth_captcha": {
+        "title": "Captcha",
+        "description": "Skriv koden fra billedet:\n\n![](data:image/jpeg;base64,{captcha_image_b64})",
+        "data": {
+          "captcha_code": "Kode (store/små bogstaver tæller)"
+        }
+      },
+      "auth_two_factor": {
+        "title": "Kode fra Xiaomi",
+        "description": "Xiaomi har sendt dig en bekræftelseskode på e-mail.",
+        "data": {
+          "code": "Kode"
+        }
+      },
+      "select": {
+        "title": "Vælg støvsugeren",
+        "data": {
+          "did": "Støvsuger"
+        }
+      },
+      "confirm": {
+        "title": "{name}",
+        "description": "Model {model} på server {server}. {warning}\n\nVælg støvsuger-entiteten fra din Xiaomi-integration, så kortet opdateres hurtigt mens den gør rent (findes automatisk, hvis feltet står tomt).",
+        "data": {
+          "vacuum_entity": "Støvsuger-entitet"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Xiaomi-login er udløbet",
+        "description": "Xiaomi vil have dig til at logge ind igen (ofte en ny kode på e-mail)."
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Glow Vacuum Map",
+        "data": {
+          "vacuum_entity": "Støvsuger-entitet",
+          "interval_active": "Opdatering mens den gør rent",
+          "interval_idle": "Opdatering når den står i laderen",
+          "image_scale": "Billedskala (pixels pr. 5 cm)",
+          "image_rotate": "Drej billedet",
+          "image_names": "Rumnavne i billedet",
+          "image_dark": "Mørkt billede"
+        }
+      }
+    }
+  },
+  "entity": {
+    "image": {
+      "map": {
+        "name": "Kort"
+      }
+    },
+    "sensor": {
+      "position": {
+        "name": "Position"
+      }
+    }
+  },
+  "services": {
+    "refresh": {
+      "name": "Opdater kort",
+      "description": "Hent kortet fra Xiaomi-skyen nu."
+    }
+  }
+}

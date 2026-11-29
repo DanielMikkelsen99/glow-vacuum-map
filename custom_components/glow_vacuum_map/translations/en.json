@@ -1,0 +1,111 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "This vacuum is already set up.",
+      "unknown": "Unexpected error.",
+      "no_devices": "No vacuums found on this Xiaomi account.",
+      "cloud_login_error": "Could not log in to the Xiaomi cloud.",
+      "qr_code_unavailable": "Xiaomi did not hand out a QR code. Try again or use username and password.",
+      "cannot_connect": "The QR login did not complete. Try again.",
+      "reauth_successful": "Logged in again."
+    },
+    "error": {
+      "cloud_login_error": "Could not log in. Check e-mail/phone/ID and password.",
+      "invalid_captcha": "Wrong code, try again.",
+      "invalid_code": "The code was not accepted. Request a new one by starting again if it has expired."
+    },
+    "progress": {
+      "wait_for_login": "Scan the QR code with the Xiaomi Home app, or open [this link]({login_link}):\n\n![](data:image/png;base64,{qr_image_b64})"
+    },
+    "step": {
+      "user": {
+        "title": "Log in to the Xiaomi cloud",
+        "description": "The map is fetched from the cloud, so no IP address or token is needed.",
+        "menu_options": {
+          "auth_import": "Use the login from Xiaomi Cloud Map Extractor",
+          "auth_credentials": "Username and password",
+          "auth_qr": "QR code"
+        }
+      },
+      "reauth_method": {
+        "title": "Log in again",
+        "menu_options": {
+          "auth_credentials": "Username and password",
+          "auth_qr": "QR code"
+        }
+      },
+      "auth_credentials": {
+        "title": "Xiaomi account",
+        "data": {
+          "username": "E-mail, phone or Xiaomi ID",
+          "password": "Password"
+        }
+      },
+      "auth_captcha": {
+        "title": "Captcha",
+        "description": "Type the code in the picture:\n\n![](data:image/jpeg;base64,{captcha_image_b64})",
+        "data": {
+          "captcha_code": "Code (case-sensitive)"
+        }
+      },
+      "auth_two_factor": {
+        "title": "Code from Xiaomi",
+        "description": "Xiaomi has e-mailed you a verification code.",
+        "data": {
+          "code": "Code"
+        }
+      },
+      "select": {
+        "title": "Choose the vacuum",
+        "data": {
+          "did": "Vacuum"
+        }
+      },
+      "confirm": {
+        "title": "{name}",
+        "description": "Model {model} on server {server}. {warning}\n\nPick the vacuum entity from your Xiaomi integration so the map refreshes fast while it cleans (found automatically if left empty).",
+        "data": {
+          "vacuum_entity": "Vacuum entity"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Xiaomi login expired",
+        "description": "Xiaomi wants you to log in again (often a new e-mail code)."
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Glow Vacuum Map",
+        "data": {
+          "vacuum_entity": "Vacuum entity",
+          "interval_active": "Update while cleaning",
+          "interval_idle": "Update while docked",
+          "image_scale": "Image scale (pixels per 5 cm)",
+          "image_rotate": "Rotate image",
+          "image_names": "Room names in the image",
+          "image_dark": "Dark image"
+        }
+      }
+    }
+  },
+  "entity": {
+    "image": {
+      "map": {
+        "name": "Map"
+      }
+    },
+    "sensor": {
+      "position": {
+        "name": "Position"
+      }
+    }
+  },
+  "services": {
+    "refresh": {
+      "name": "Refresh map",
+      "description": "Fetch the map from the Xiaomi cloud now."
+    }
+  }
+}

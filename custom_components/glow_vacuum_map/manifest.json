@@ -1,0 +1,14 @@
+{
+  "domain": "glow_vacuum_map",
+  "name": "Glow Vacuum Map",
+  "codeowners": ["@DanielMikkelsen99"],
+  "config_flow": true,
+  "dependencies": ["http", "frontend", "websocket_api"],
+  "after_dependencies": ["vacuum"],
+  "documentation": "https://github.com/DanielMikkelsen99/glow-vacuum-map",
+  "integration_type": "device",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/DanielMikkelsen99/glow-vacuum-map/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}
