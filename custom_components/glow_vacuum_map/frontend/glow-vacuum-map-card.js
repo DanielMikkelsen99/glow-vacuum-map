@@ -7,7 +7,7 @@
  * No dependencies; drawn on a <canvas> with an orthographic "dollhouse" camera.
  */
 
-const GVM_VERSION = "0.1.0";
+const GVM_VERSION = "0.1.1";
 const GVM_TAG = "glow-vacuum-map-card";
 const GVM_EDITOR_TAG = "glow-vacuum-map-card-editor";
 
@@ -122,7 +122,20 @@ function calibrateRooms(vacRooms, planRooms, roomMap = {}) {
     pairs.push({ vac: v.name, plan: cand[0].name, src: v.center, dst: polyCentroid(cand[0].points) });
   }
   if (pairs.length < 2) return { ok: false, pairs };
-  const t = fitSimilarity(pairs.map((p) => p.src), pairs.map((p) => p.dst));
+  // A robot room can cover two plan rooms (living + dining as one): drop pairs
+  // that fit much worse than the rest, as long as three remain.
+  let use = pairs;
+  let t = fitSimilarity(use.map((p) => p.src), use.map((p) => p.dst));
+  while (t && use.length > 3) {
+    const res = use.map((p) => { const q = t.apply(p.src); return Math.hypot(q[0] - p.dst[0], q[1] - p.dst[1]); });
+    const sorted = [...res].sort((a, b) => a - b);
+    const med = sorted[Math.floor(sorted.length / 2)];
+    const worst = res.indexOf(sorted[sorted.length - 1]);
+    if (sorted[sorted.length - 1] < Math.max(2.5 * med, 1e-6)) break;
+    use = use.filter((_, i) => i !== worst);
+    t = fitSimilarity(use.map((p) => p.src), use.map((p) => p.dst));
+  }
+  pairs.forEach((p) => (p.used = use.includes(p)));
   return { ok: !!t, pairs, ...t };
 }
 
