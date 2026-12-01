@@ -14,7 +14,7 @@ Glow Vacuum Map viser, hvor robotstøvsugeren er lige nu, på den plantegning du
 |---|---|
 | Home Assistant | 2025.3 eller nyere |
 | Glow Floorplan | 1.11.1 eller nyere |
-| Robot | En Xiaomi- eller Dreame-robotstøvsuger (se [understøttede støvsugere](README.md#supported-vacuums)) |
+| Robot | En Xiaomi-, Dreame- eller Roborock-robotstøvsuger (se [understøttede støvsugere](README.md#supported-vacuums)) |
 | Rum | Mindst **2 rum**, der hedder det samme i robottens app og i Glow (flere er bedre) |
 
 ---
@@ -31,7 +31,8 @@ Glow Vacuum Map viser, hvor robotstøvsugeren er lige nu, på den plantegning du
 
 | Robotten ligger i … | Vælg | Bemærk |
 |---|---|---|
-| **Xiaomi Home**-appen (Xiaomi- og Dreame-robotter) | *Brugernavn og adgangskode* eller *QR-kode* | Første gang sender Xiaomi tit en kode på mail – skriv den ind |
+| **Xiaomi Home**-appen (Xiaomi-, Dreame- og Roborock-robotter) | *Brugernavn og adgangskode* eller *QR-kode* | Første gang sender Xiaomi tit en kode på mail – skriv den ind |
+| **Roborock**-appen | *Roborock-appen* | Sæt først Home Assistants indbyggede [Roborock](https://www.home-assistant.io/integrations/roborock/)-integration op |
 | **Dreamehome**- eller **MOVAhome**-appen | *Dreamehome / MOVAhome* | Sæt først integrationen [Dreame Vacuum](https://github.com/Tasshack/dreame-vacuum) op |
 
 Vælg støvsugeren. Nu har du to nye entiteter:

@@ -12,12 +12,13 @@
   ],
   "after_dependencies": [
     "vacuum",
-    "dreame_vacuum"
+    "dreame_vacuum",
+    "roborock"
   ],
   "documentation": "https://github.com/DanielMikkelsen99/glow-vacuum-map",
   "integration_type": "device",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/DanielMikkelsen99/glow-vacuum-map/issues",
   "requirements": [],
-  "version": "0.2.1"
+  "version": "0.3.0"
 }

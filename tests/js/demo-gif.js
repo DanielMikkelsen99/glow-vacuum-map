@@ -98,7 +98,7 @@ const PAIRS = "Living room → Living · Hallway → Hall · Bathroom → WC · 
     const r = ROUTE[i];
     const phase3d = i >= half;
     const cap = phase3d
-      ? "Switch to 3D — drag to turn and tilt, pinch to zoom. Works for Xiaomi and Dreame robots."
+      ? "Switch to 3D — drag to turn and tilt, pinch to zoom. Works for Xiaomi, Dreame and Roborock robots."
       : "Install, log in — the robot appears on your floor plan by itself, lined up by matching room names:";
     await p.evaluate(({ r, tail, cap, pairs, phase3d, yaw }) => {
       document.getElementById("cap").textContent = cap;

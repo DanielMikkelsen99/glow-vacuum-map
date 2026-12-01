@@ -14,7 +14,7 @@ Glow Vacuum Map puts your robot vacuum's live position on the floor plan you dre
 |---|---|
 | Home Assistant | 2025.3 or newer |
 | Glow Floorplan | 1.11.1 or newer |
-| Robot | A Xiaomi or Dreame robot vacuum (see [supported vacuums](README.md#supported-vacuums)) |
+| Robot | A Xiaomi, Dreame or Roborock robot vacuum (see [supported vacuums](README.md#supported-vacuums)) |
 | Rooms | At least **2 rooms** whose names match between the robot's app and Glow (more is better) |
 
 ---
@@ -31,7 +31,8 @@ Glow Vacuum Map puts your robot vacuum's live position on the floor plan you dre
 
 | Your robot is in… | Choose | Notes |
 |---|---|---|
-| The **Xiaomi Home** app (Xiaomi and Dreame robots) | *Username and password* or *QR code* | Xiaomi often e-mails a code the first time; type it in |
+| The **Xiaomi Home** app (Xiaomi, Dreame and Roborock robots) | *Username and password* or *QR code* | Xiaomi often e-mails a code the first time; type it in |
+| The **Roborock** app | *Roborock app* | Set up Home Assistant's built-in [Roborock](https://www.home-assistant.io/integrations/roborock/) integration first |
 | The **Dreamehome** or **MOVAhome** app | *Dreamehome / MOVAhome* | Set up the [Dreame Vacuum](https://github.com/Tasshack/dreame-vacuum) integration first |
 
 Choose your vacuum. You now have two new entities:

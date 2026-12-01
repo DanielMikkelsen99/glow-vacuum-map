@@ -23,11 +23,14 @@ from .const import (
     CONF_DID,
     CONF_MODEL,
     CONF_BRIDGE_ENTRY,
+    CONF_DUID,
     CONF_SESSION,
     CONF_SOURCE,
     DEFAULTS,
     DREAME_DOMAIN,
     SOURCE_BRIDGE,
+    SOURCE_ROBOROCK,
+    ROBOROCK_DOMAIN,
     DOMAIN,
     MAP_PROP_EXCEPTIONS,
     OPT_INTERVAL_ACTIVE,
@@ -39,7 +42,7 @@ from .const import (
     STATUS_PROP_DEFAULT,
     STATUS_PROP_EXCEPTIONS,
 )
-from . import dreame
+from . import dreame, roborock
 from .mapdata import VacuumMap, decrypt_map, parse_payload, parse_position_prop, parse_room_names
 
 _LOGGER = logging.getLogger(__name__)
@@ -71,10 +74,14 @@ class MapCoordinator(DataUpdateCoordinator[MapState]):
         self._idle_fetches = 0
         self.source: str = entry.data.get(CONF_SOURCE, "cloud")
         self.is_dreame = self.model.startswith(("dreame.", "mova.", "trouver.")) or self.source == SOURCE_BRIDGE
-        if self.is_dreame and self.source != SOURCE_BRIDGE:
+        self.is_roborock = self.model.startswith(("roborock.", "rockrobo.")) or self.source == SOURCE_ROBOROCK
+        self._home_rooms: dict[str, str] = {}
+        self._rr_names: dict[int, str] = {}
+        self._rr_last_refresh = 0.0
+        if self.model.startswith(("dreame.", "mova.", "trouver.", "roborock.", "rockrobo.")):
             self.status_prop = (2, 1, None)  # Dreame: active states listed in dreame.ACTIVE_STATES
         self.cloud: XiaomiCloud | None = None
-        if self.source != SOURCE_BRIDGE:
+        if self.source not in (SOURCE_BRIDGE, SOURCE_ROBOROCK):
             self.cloud = XiaomiCloud.restore(
                 CloudSession.from_dict(entry.data[CONF_SESSION]),
                 lambda: async_create_clientsession(hass),
@@ -101,6 +108,13 @@ class MapCoordinator(DataUpdateCoordinator[MapState]):
             for e in er.async_entries_for_config_entry(ereg, self.entry.data[CONF_BRIDGE_ENTRY]):
                 if e.domain == "vacuum":
                     return e.entity_id
+            return None
+        if self.source == SOURCE_ROBOROCK:
+            dev = dr.async_get(self.hass).async_get_device(identifiers={(ROBOROCK_DOMAIN, self.entry.data[CONF_DUID])})
+            if dev:
+                for e in er.async_entries_for_device(ereg, dev.id):
+                    if e.domain == "vacuum":
+                        return e.entity_id
             return None
         dreg = dr.async_get(self.hass)
         for dev in dreg.devices.values():
@@ -144,6 +158,10 @@ class MapCoordinator(DataUpdateCoordinator[MapState]):
     async def _async_update_data(self) -> MapState:
         if self.source == SOURCE_BRIDGE:
             return await self._update_bridge()
+        if self.source == SOURCE_ROBOROCK:
+            return await self._update_roborock_bridge()
+        if self.is_roborock:
+            return await self._update_roborock_cloud()
         if self.is_dreame:
             return await self._update_dreame_cloud()
         s = self._state
@@ -224,8 +242,8 @@ class MapCoordinator(DataUpdateCoordinator[MapState]):
     def _status_active(self, st) -> bool:
         if st is None:
             return False
-        if self.status_prop[2] is None:  # Dreame
-            return st in dreame.ACTIVE_STATES
+        if self.status_prop[2] is None:  # Dreame / Roborock
+            return st in (roborock.ACTIVE_STATES if self.is_roborock else dreame.ACTIVE_STATES)
         return st not in self.status_prop[2]
 
     def _finish(self, s: MapState, active: bool, now: float) -> MapState:
@@ -322,6 +340,102 @@ class MapCoordinator(DataUpdateCoordinator[MapState]):
         if not url:
             return None, None, info
         return await self.cloud.download(url), (key or None), info
+
+    # ------------------------------------------------------------------ Roborock on a Xiaomi Home account
+
+    async def _update_roborock_cloud(self) -> MapState:
+        s = self._state
+        now = time.time()
+        active = self._is_active_from_entity()
+        try:
+            if active is None:
+                st = await self._with_login(lambda: self.cloud.rpc(self.did, "get_status"))
+                code = (st[0] if isinstance(st, list) and st else st or {}).get("state") if st else None
+                active = self._status_active(code)
+            if now - self._room_names_at > ROOM_NAMES_EVERY:
+                try:
+                    self._home_rooms = await self._with_login(self.cloud.get_home_rooms) or self._home_rooms
+                    mapping = await self._with_login(lambda: self.cloud.rpc(self.did, "get_room_mapping"))
+                    self._rr_names = roborock.room_names_from_mapping(mapping, self._home_rooms) or self._rr_names
+                    self._room_names_at = now
+                except FailedConnectionError as err:
+                    _LOGGER.debug("Room names not available: %s", err)
+            res = await self._with_login(lambda: self.cloud.rpc(self.did, "get_map_v1"))
+            name = res[0] if isinstance(res, list) and res else res if isinstance(res, str) else None
+            raw = None
+            if name and name != "retry":
+                url = await self._with_login(lambda: self.cloud.get_roborock_map_url(name))
+                if url:
+                    raw = await self.cloud.download(url)
+        except ConfigEntryAuthFailed:
+            raise
+        except FailedConnectionError as err:
+            if s.vmap is None:
+                raise UpdateFailed(f"Xiaomi cloud: {err}") from err
+            return self._finish(s, bool(active), now)
+        s.debug = {"map_name": name, "rooms_named": len(self._rr_names)}
+        if raw:
+            await self._apply_roborock(raw, now)
+        elif s.vmap is None:
+            raise UpdateFailed("The vacuum sent no map yet (is it online?)")
+        return self._finish(s, bool(active), now)
+
+    async def _apply_roborock(self, raw: bytes, now: float) -> None:
+        s = self._state
+        h = hashlib.sha1(raw + repr(sorted(self._rr_names.items())).encode()).hexdigest()
+        if h == s.raw_hash:
+            return
+        try:
+            vmap = await self.hass.async_add_executor_job(roborock.parse_roborock, raw, self._rr_names)
+        except Exception as err:  # noqa: BLE001
+            s.debug["parse_error"] = repr(err)
+            if s.vmap is None:
+                raise UpdateFailed(f"Could not decode the Roborock map ({err}); see diagnostics") from err
+            return
+        s.vmap, s.raw_hash, s.map_changed, s.robot = vmap, h, now, vmap.robot
+
+    # ------------------------------------------------------------------ Roborock app, via the built-in Roborock integration
+
+    async def _update_roborock_bridge(self) -> MapState:
+        s = self._state
+        now = time.time()
+        entry = self.hass.config_entries.async_get_entry(self.entry.data[CONF_BRIDGE_ENTRY])
+        coords = getattr(entry, "runtime_data", None) if entry else None
+        coord = None
+        for c in (getattr(coords, "v1", None) or []):
+            if getattr(c, "duid", None) == self.entry.data[CONF_DUID]:
+                coord = c
+        api = getattr(coord, "properties_api", None)
+        if api is None:
+            if s.vmap is None:
+                raise UpdateFailed("The Roborock integration is not loaded (or the robot has no map)")
+            return self._finish(s, bool(self._is_active_from_entity()), now)
+        active = bool(self._is_active_from_entity())
+        content = getattr(api, "map_content", None)
+        # While it cleans, ask for the current map ourselves (the integration refreshes it more rarely).
+        if active and content is not None and now - self._rr_last_refresh >= max(10.0, float(self._opt(OPT_INTERVAL_ACTIVE))):
+            self._rr_last_refresh = now
+            try:
+                await content.refresh()
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.debug("Roborock map refresh failed: %s", err)
+        raw = getattr(content, "raw_api_response", None)
+        home = getattr(api, "home", None)
+        if not raw and home is not None:
+            cur = getattr(home, "current_map_data", None)
+            mc = (getattr(home, "home_map_content", None) or {}).get(getattr(cur, "map_flag", None))
+            raw = getattr(mc, "raw_api_response", None)
+        try:
+            rooms = getattr(home, "current_rooms", None) or []
+            self._rr_names = {int(r.segment_id): str(r.name) for r in rooms if getattr(r, "segment_id", None) is not None}
+        except (TypeError, ValueError):
+            pass
+        s.debug = {"source": "roborock", "rooms_named": len(self._rr_names), "has_map": bool(raw)}
+        if raw:
+            await self._apply_roborock(bytes(raw), now)
+        elif s.vmap is None:
+            raise UpdateFailed("The Roborock integration has no map for this robot yet")
+        return self._finish(s, active, now)
 
     # ------------------------------------------------------------------ Dreamehome / MOVAhome via the Dreame Vacuum integration
 

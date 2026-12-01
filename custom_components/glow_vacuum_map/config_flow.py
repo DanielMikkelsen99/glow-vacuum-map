@@ -38,6 +38,7 @@ from .cloud import (
 from .const import (
     CONF_BRIDGE_ENTRY,
     CONF_DID,
+    CONF_DUID,
     CONF_MODEL,
     CONF_OWNER,
     CONF_SERVER,
@@ -46,6 +47,8 @@ from .const import (
     DEFAULTS,
     DREAME_DOMAIN,
     SOURCE_BRIDGE,
+    SOURCE_ROBOROCK,
+    ROBOROCK_DOMAIN,
     DOMAIN,
     OPT_DARK,
     OPT_INTERVAL_ACTIVE,
@@ -86,10 +89,42 @@ class GlowVacuumMapFlow(ConfigFlow, domain=DOMAIN):
     # ------------------------------------------------------------------ start
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        options = ["auth_credentials", "auth_qr", "dreame_bridge"]
+        options = ["auth_credentials", "auth_qr", "roborock_bridge", "dreame_bridge"]
         if self._extractor_credentials():
             options.insert(0, "auth_import")
         return self.async_show_menu(step_id="user", menu_options=options)
+
+    # ------------------------------------------------------------------ Roborock app
+
+    def _roborock_robots(self) -> list[dict[str, str]]:
+        out = []
+        for e in self.hass.config_entries.async_loaded_entries(ROBOROCK_DOMAIN):
+            for c in getattr(getattr(e, "runtime_data", None), "v1", None) or []:
+                dev = getattr(c, "device", None) or getattr(c, "_device", None)
+                name = getattr(dev, "name", None) or getattr(getattr(c, "device_info", None), "get", lambda *_: None)("name") or c.duid
+                product = getattr(dev, "product", None)
+                out.append({"entry": e.entry_id, "duid": c.duid, "name": str(name), "model": str(getattr(product, "model", "") or "roborock.vacuum")})
+        return out
+
+    async def async_step_roborock_bridge(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Robots in the Roborock app: read the map from Home Assistant's own Roborock integration."""
+        robots = self._roborock_robots()
+        if not robots:
+            return self.async_abort(reason="no_roborock")
+        if user_input is None and len(robots) > 1:
+            opts = [SelectOptionDict(value=r["duid"], label=f"{r['name']} — {r['model']}") for r in robots]
+            return self.async_show_form(
+                step_id="roborock_bridge",
+                data_schema=vol.Schema({vol.Required(CONF_DUID): SelectSelector(
+                    SelectSelectorConfig(options=opts, mode=SelectSelectorMode.LIST))}),
+            )
+        r = next(x for x in robots if x["duid"] == user_input[CONF_DUID]) if user_input else robots[0]
+        await self.async_set_unique_id(f"roborock_{r['duid']}")
+        self._abort_if_unique_id_configured()
+        return self.async_create_entry(
+            title=r["name"],
+            data={CONF_SOURCE: SOURCE_ROBOROCK, CONF_BRIDGE_ENTRY: r["entry"], CONF_DUID: r["duid"], CONF_DID: r["duid"], CONF_MODEL: r["model"]},
+        )
 
     # ------------------------------------------------------------------ Dreamehome / MOVAhome
 

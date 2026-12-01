@@ -477,6 +477,26 @@ class XiaomiCloud:
         uniq = {d.did: d for d in out}
         return list(uniq.values())
 
+    async def rpc(self, did: str, method: str, params: Any = None) -> Any:
+        """A miio command through the cloud (Roborock robots on a Xiaomi Home account)."""
+        r = await self.call(f"/home/rpc/{did}", {"id": 1, "method": method, "params": params if params is not None else []})
+        return (r or {}).get("result")
+
+    async def get_home_rooms(self) -> dict[str, str]:
+        """Room id -> name for every room in the account's Xiaomi Home homes."""
+        r = await self.call("/v2/homeroom/gethome", {"fg": True, "fetch_share": True, "fetch_share_dev": True, "limit": 300, "app_ver": 7})
+        res = (r or {}).get("result") or {}
+        out: dict[str, str] = {}
+        for home in (res.get("homelist") or []) + (res.get("share_home_list") or []):
+            for room in home.get("roomlist") or []:
+                if room.get("id") and room.get("name"):
+                    out[str(room["id"])] = str(room["name"])
+        return out
+
+    async def get_roborock_map_url(self, obj_name: str) -> str | None:
+        r = await self.call("/home/getmapfileurl", {"obj_name": obj_name})
+        return ((r or {}).get("result") or {}).get("url")
+
     async def get_props(self, did: str, props: list[tuple[int, int]]) -> dict[tuple[int, int], Any]:
         """Reads MIoT properties through the cloud (no LAN access)."""
         r = await self.call("/miotspec/prop/get", {"params": [{"did": did, "siid": s, "piid": p} for s, p in props]})

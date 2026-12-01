@@ -8,7 +8,8 @@
       "qr_code_unavailable": "Xiaomi did not hand out a QR code. Try again or use username and password.",
       "cannot_connect": "The QR login did not complete. Try again.",
       "reauth_successful": "Logged in again.",
-      "no_dreame_vacuum": "Install and set up the Dreame Vacuum integration (github.com/Tasshack/dreame-vacuum) with your Dreamehome or MOVAhome account first, then try again."
+      "no_dreame_vacuum": "Install and set up the Dreame Vacuum integration (github.com/Tasshack/dreame-vacuum) with your Dreamehome or MOVAhome account first, then try again.",
+      "no_roborock": "Set up Home Assistant's Roborock integration with your Roborock account first (Settings → Devices & services → Add integration → Roborock), then try again."
     },
     "error": {
       "cloud_login_error": "Could not log in. Check e-mail/phone/ID and password.",
@@ -21,12 +22,13 @@
     "step": {
       "user": {
         "title": "Log in to the Xiaomi cloud",
-        "description": "The map is fetched from the cloud, so no IP address or token is needed. Xiaomi and Dreame robots in the Xiaomi Home app: log in with your Xiaomi account. Robots in the Dreamehome or MOVAhome app: set up the Dreame Vacuum integration first, then pick that option.",
+        "description": "The map is fetched from the cloud, so no IP address or token is needed. Xiaomi, Dreame and Roborock robots in the Xiaomi Home app: log in with your Xiaomi account. Robots in the Roborock app: set up Home Assistant's Roborock integration first. Robots in the Dreamehome or MOVAhome app: set up the Dreame Vacuum integration first.",
         "menu_options": {
           "auth_import": "Use the login from Xiaomi Cloud Map Extractor",
           "auth_credentials": "Username and password",
           "auth_qr": "QR code",
-          "dreame_bridge": "Dreamehome / MOVAhome app (via the Dreame Vacuum integration)"
+          "dreame_bridge": "Dreamehome / MOVAhome app (via the Dreame Vacuum integration)",
+          "roborock_bridge": "Roborock app (via Home Assistant's Roborock integration)"
         }
       },
       "reauth_method": {
@@ -78,6 +80,12 @@
         "title": "Dreame Vacuum",
         "data": {
           "bridge_entry": "Robot"
+        }
+      },
+      "roborock_bridge": {
+        "title": "Roborock",
+        "data": {
+          "duid": "Robot"
         }
       }
     }

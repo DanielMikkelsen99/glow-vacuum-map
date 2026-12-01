@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "glow_vacuum_map"
-VERSION = "0.2.1"
+VERSION = "0.3.0"
 NAME = "Glow Vacuum Map"
 
 CONF_SESSION = "session"
@@ -16,6 +16,9 @@ CONF_BRIDGE_ENTRY = "bridge_entry"
 SOURCE_CLOUD = "cloud"
 SOURCE_BRIDGE = "dreame_vacuum"
 DREAME_DOMAIN = "dreame_vacuum"  # Tasshack/dreame-vacuum
+SOURCE_ROBOROCK = "roborock"
+ROBOROCK_DOMAIN = "roborock"  # built into Home Assistant
+CONF_DUID = "duid"
 
 OPT_VACUUM_ENTITY = "vacuum_entity"
 OPT_INTERVAL_ACTIVE = "interval_active"
@@ -64,6 +67,6 @@ STATUS_PROP_EXCEPTIONS = {
 }
 STATUS_PROP_DEFAULT = (2, 1, (0, 1, 2, 4, 8, 10))
 
-SUPPORTED_PREFIXES = ("xiaomi.vacuum.", "dreame.vacuum.", "mova.vacuum.", "trouver.vacuum.")
+SUPPORTED_PREFIXES = ("xiaomi.vacuum.", "dreame.vacuum.", "mova.vacuum.", "trouver.vacuum.", "roborock.vacuum.", "rockrobo.vacuum.")
 
 FRONTEND_URL = f"/{DOMAIN}/glow-vacuum-map-card.js"
