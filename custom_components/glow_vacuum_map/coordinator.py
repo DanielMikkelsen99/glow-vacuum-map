@@ -15,6 +15,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .cloud import CloudSession, FailedConnectionError, FailedLoginError, XiaomiCloud
@@ -42,8 +43,8 @@ from .const import (
     STATUS_PROP_DEFAULT,
     STATUS_PROP_EXCEPTIONS,
 )
-from . import dreame, roborock
-from .mapdata import VacuumMap, decrypt_map, parse_payload, parse_position_prop, parse_room_names
+from . import consumables, dreame, roborock
+from .mapdata import VacuumMap, decrypt_map, parse_payload, parse_position_prop, parse_room_names, path_area_m2
 
 _LOGGER = logging.getLogger(__name__)
 ROOM_NAMES_EVERY = 600  # s
@@ -78,6 +79,11 @@ class MapCoordinator(DataUpdateCoordinator[MapState]):
         self._home_rooms: dict[str, str] = {}
         self._rr_names: dict[int, str] = {}
         self._rr_last_refresh = 0.0
+        # The last finished cleaning, kept until the next one starts (and across restarts).
+        self.last_run: dict | None = None
+        self._run: dict | None = None
+        self._was_active = False
+        self._store: Store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.last_run")
         if self.model.startswith(("dreame.", "mova.", "trouver.", "roborock.", "rockrobo.")):
             self.status_prop = (2, 1, None)  # Dreame: active states listed in dreame.ACTIVE_STATES
         self.cloud: XiaomiCloud | None = None
@@ -152,6 +158,56 @@ class MapCoordinator(DataUpdateCoordinator[MapState]):
                 await self._persist_session()
                 return await coro_fn()
             raise ConfigEntryAuthFailed("Xiaomi cloud login needed (2FA or changed password)")
+
+    # ------------------------------------------------------------------ cleaning runs
+
+    async def async_load_last_run(self) -> None:
+        try:
+            self.last_run = await self._store.async_load()
+        except Exception:  # noqa: BLE001
+            self.last_run = None
+
+    def _track_run(self, s: MapState, now: float) -> None:
+        """Notes when a cleaning starts and ends; keeps the path and the area of the last one."""
+        path = list(s.vmap.path) if s.vmap else []
+        if s.active and not self._was_active:
+            self._run = {"start": now}
+        if s.active and self._run is not None:
+            self._run["path"] = path or self._run.get("path", [])
+        if not s.active and self._was_active and self._run is not None:
+            p = path or self._run.get("path") or []
+            self.last_run = {"start": self._run["start"], "end": now, "minutes": round((now - self._run["start"]) / 60),
+                             "area_m2": path_area_m2(p), "path": p}
+            self._run = None
+            self._store.async_delay_save(lambda: self.last_run, 5)
+        elif not s.active and self.last_run and now - self.last_run.get("end", 0) < 180 and len(path) > len(self.last_run.get("path") or []):
+            # The final map often arrives a little after the robot reports it is done.
+            self.last_run = {**self.last_run, "path": path, "area_m2": path_area_m2(path)}
+            self._store.async_delay_save(lambda: self.last_run, 5)
+        self._was_active = s.active
+
+    def last_run_summary(self) -> dict | None:
+        if not self.last_run:
+            return None
+        return {k: self.last_run.get(k) for k in ("start", "end", "minutes", "area_m2")}
+
+    def consumables(self) -> dict[str, dict]:
+        """Brushes, filter, mop … from the sensors on the robot's own device."""
+        vac = self.vacuum_entity
+        ereg = er.async_get(self.hass)
+        ent = ereg.async_get(vac) if vac else None
+        if not ent or not ent.device_id:
+            return {}
+        rows = []
+        for e in er.async_entries_for_device(ereg, ent.device_id):
+            if e.domain != "sensor" or e.platform == DOMAIN:
+                continue
+            st = self.hass.states.get(e.entity_id)
+            if st is None:
+                continue
+            rows.append({"entity_id": e.entity_id, "name": e.original_name or e.name or st.attributes.get("friendly_name"),
+                         "state": st.state, "unit": st.attributes.get("unit_of_measurement")})
+        return consumables.classify(rows)
 
     # ------------------------------------------------------------------ update
 
@@ -237,6 +293,7 @@ class MapCoordinator(DataUpdateCoordinator[MapState]):
             self._idle_fetches += 1
         fast = s.active or self._idle_fetches <= 3
         self.update_interval = timedelta(seconds=self._opt(OPT_INTERVAL_ACTIVE if fast else OPT_INTERVAL_IDLE))
+        self._track_run(s, now)
         return s
 
     def _status_active(self, st) -> bool:
@@ -258,6 +315,7 @@ class MapCoordinator(DataUpdateCoordinator[MapState]):
             self._idle_fetches += 1
         fast = s.active or self._idle_fetches <= 3
         self.update_interval = timedelta(seconds=self._opt(OPT_INTERVAL_ACTIVE if fast else OPT_INTERVAL_IDLE))
+        self._track_run(s, now)
         return s
 
     # ------------------------------------------------------------------ Dreame on a Xiaomi Home account
@@ -496,4 +554,8 @@ class MapCoordinator(DataUpdateCoordinator[MapState]):
         }
         if s.vmap is not None:
             out["map"] = s.vmap.to_card()
+            if s.active:
+                out["area_m2"] = path_area_m2(s.vmap.path)
+        out["last_run"] = self.last_run
+        out["consumables"] = self.consumables()
         return out

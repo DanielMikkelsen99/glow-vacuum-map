@@ -19,11 +19,12 @@ import struct
 from typing import Any
 
 from .dreame import SEG_FLOOR, SEG_WALL, build_map
-from .mapdata import VacuumMap, _simplify
+from .mapdata import ROBOROCK_OBSTACLES, VacuumMap, _simplify, make_obstacle
 
 PIXEL_MM = 50  # Roborock map pixels are always 5 cm
 
 B_CHARGER, B_IMAGE, B_PATH, B_ROBOT, B_NO_GO, B_WALLS, B_NO_MOP, B_SUBMAP = 1, 2, 3, 8, 9, 10, 12, 17
+B_OBSTACLES, B_OBSTACLES_PHOTO = 13, 15  # the "ignored" variants (14, 16) are left out
 
 # Status codes (get_status -> state) in which the robot moves.
 ACTIVE_STATES = (1, 4, 5, 6, 7, 11, 15, 16, 17, 18, 26)
@@ -67,6 +68,7 @@ def parse_roborock(raw: bytes, names: dict[int, str] | None = None) -> VacuumMap
     no_go: list[list[float]] = []
     no_mop: list[list[float]] = []
     walls: list[list[float]] = []
+    obstacles: list[dict] = []
     removed: set[int] = set()
     while pos + 8 <= len(raw):
         btype = _u16(raw, pos)
@@ -99,6 +101,14 @@ def parse_roborock(raw: bytes, names: dict[int, str] | None = None) -> VacuumMap
             count = _u16(header, 0x08)
             for o in range(0, count * 8, 8):
                 walls.append([float(_i16(data, o + k)) for k in range(0, 8, 2)])
+        elif btype in (B_OBSTACLES, B_OBSTACLES_PHOTO):
+            count = _u16(header, 0x08) if hlen >= 0x0A else 0
+            size = dlen // count if count else 0
+            for o in range(0, count * size, size) if size >= 4 else []:
+                kind = _i16(data, o + 4) if size >= 6 else None
+                ob = make_obstacle(_i16(data, o), _i16(data, o + 2), ROBOROCK_OBSTACLES.get(kind, kind))
+                if ob:
+                    obstacles.append(ob)
         elif btype == B_SUBMAP:
             removed = {i for i, v in enumerate(data) if v & (8 | 16)}
         if hlen == 0 and dlen == 0:
@@ -130,14 +140,15 @@ def parse_roborock(raw: bytes, names: dict[int, str] | None = None) -> VacuumMap
     m.charger = charger
     if path:
         m.path = [[round(a), round(b)] for a, b in _simplify(path, PIXEL_MM * 0.6)][-4000:]
-    m.no_go, m.no_mop, m.walls = no_go, no_mop, walls
+    m.no_go, m.no_mop, m.walls, m.obstacles = no_go, no_mop, walls, obstacles[:200]
     m.stats = {"format": "roborock", "size": [w, h]}
     m.version = hashlib.sha1(raw).hexdigest()[:12]
     return m
 
 
 def build_for_tests(w: int, h: int, top: int, left: int, pixels: bytes, robot: tuple, charger: tuple,
-                    path: list[tuple[int, int]] | None = None, no_go: list[list[int]] | None = None) -> bytes:
+                    path: list[tuple[int, int]] | None = None, no_go: list[list[int]] | None = None,
+                    obstacles: list[tuple[int, int, int]] | None = None) -> bytes:
     """A minimal RRMap file, for the tests."""
     blocks = b""
 
@@ -155,6 +166,9 @@ def build_for_tests(w: int, h: int, top: int, left: int, pixels: bytes, robot: t
     if no_go:
         data = b"".join(struct.pack("<8h", *a) for a in no_go)
         blocks += block(B_NO_GO, struct.pack("<H", len(no_go)) + b"\x00\x00", data)
+    if obstacles:
+        data = b"".join(struct.pack("<hhhhh", x, y, t, 9, 10) for x, y, t in obstacles)
+        blocks += block(B_OBSTACLES, struct.pack("<H", len(obstacles)) + b"\x00\x00", data)
     blocks += block(B_ROBOT, b"", struct.pack("<III", robot[0], robot[1], robot[2] & 0xFFFFFFFF))
     head = b"rr" + struct.pack("<HIHHII", 0x14, len(blocks), 1, 0, 7, 1)
     return gzip.compress(head + blocks)

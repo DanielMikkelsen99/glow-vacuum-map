@@ -1,1 +1,21 @@
 refresh:
+clean_rooms:
+  fields:
+    entity_id:
+      selector:
+        entity:
+          filter:
+            - domain: [sensor, vacuum]
+    rooms:
+      required: true
+      example: [8, 19]
+      selector:
+        object:
+    mode:
+      default: vacuum
+      selector:
+        select:
+          options:
+            - vacuum
+            - mop
+            - both

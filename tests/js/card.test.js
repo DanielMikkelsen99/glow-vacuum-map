@@ -11,7 +11,7 @@ const SUMMARY = JSON.parse(fs.readFileSync(path.join(OUT, "summary.json"), "utf8
 const LOVELACE = JSON.parse(fs.readFileSync(path.join(OUT, "glow_lovelace.json"), "utf8"));
 
 (async () => {
-  const b = await chromium.launch({ executablePath: "/usr/bin/google-chrome" });
+  const b = await chromium.launch(require("fs").existsSync("/usr/bin/google-chrome") ? { executablePath: "/usr/bin/google-chrome" } : {});
   const p = await b.newPage({ viewport: { width: 520, height: 900 }, deviceScaleFactor: 2 });
   const errs = [];
   p.on("pageerror", (e) => errs.push(e.message));

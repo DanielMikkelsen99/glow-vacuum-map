@@ -13,11 +13,16 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import Event, HomeAssistant, ServiceCall, callback
+import voluptuous as vol
+
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.typing import ConfigType
 
 from .const import DOMAIN, FRONTEND_URL, VERSION
+from .commands import MODES, async_clean_rooms
 from .coordinator import MapCoordinator
 from .websocket import async_register_ws
 
@@ -40,11 +45,39 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             await entry.runtime_data.async_request_refresh()
 
     hass.services.async_register(DOMAIN, "refresh", _refresh)
+
+    async def _clean_rooms(call: ServiceCall) -> None:
+        entries = list(hass.config_entries.async_loaded_entries(DOMAIN))
+        target = call.data.get("entity_id")
+        if target:
+            ent = er.async_get(hass).async_get(target)
+            if ent and ent.platform == DOMAIN:
+                entries = [e for e in entries if e.entry_id == ent.config_entry_id]
+            else:
+                entries = [e for e in entries if e.runtime_data.vacuum_entity == target]
+        if len(entries) != 1:
+            raise ServiceValidationError("Choose the robot: give its Glow Vacuum Map position sensor or its vacuum entity")
+        try:
+            await async_clean_rooms(entries[0].runtime_data, call.data["rooms"], call.data.get("mode", "vacuum"))
+        except (RuntimeError, ValueError) as err:
+            raise HomeAssistantError(str(err)) from err
+
+    hass.services.async_register(
+        DOMAIN,
+        "clean_rooms",
+        _clean_rooms,
+        schema=vol.Schema({
+            vol.Optional("entity_id"): cv.entity_id,
+            vol.Required("rooms"): vol.All(cv.ensure_list, [vol.Coerce(int)], vol.Length(min=1)),
+            vol.Optional("mode", default="vacuum"): vol.In(MODES),
+        }),
+    )
     return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: GlowMapConfigEntry) -> bool:
     coordinator = MapCoordinator(hass, entry)
+    await coordinator.async_load_last_run()
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

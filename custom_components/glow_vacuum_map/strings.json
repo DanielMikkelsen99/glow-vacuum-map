@@ -122,6 +122,24 @@
     "refresh": {
       "name": "Refresh map",
       "description": "Fetch the map from the Xiaomi cloud now."
+    },
+    "clean_rooms": {
+      "name": "Clean rooms",
+      "description": "Clean the chosen rooms with the robot behind this map (Xiaomi, Dreame or Roborock).",
+      "fields": {
+        "entity_id": {
+          "name": "Robot",
+          "description": "The map's position sensor or the vacuum entity. Can be left out with only one robot."
+        },
+        "rooms": {
+          "name": "Rooms",
+          "description": "The robot's room ids, as listed in the position sensor's rooms attribute."
+        },
+        "mode": {
+          "name": "Mode",
+          "description": "vacuum, mop or both."
+        }
+      }
     }
   }
 }

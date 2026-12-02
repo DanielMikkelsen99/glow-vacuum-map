@@ -8,7 +8,7 @@
  */
 
 (() => {
-const GVM_VERSION = "0.3.0";
+const GVM_VERSION = "0.4.0";
 const GVM_TAG = "glow-vacuum-map-card";
 const GVM_EDITOR_TAG = "glow-vacuum-map-card-editor";
 
@@ -203,6 +203,14 @@ const THEMES = {
            text: "#e3e8f2", halo: "rgba(20,24,34,.8)", path: "rgba(170,200,255,.6)", roomMix: 0.25, shadow: "rgba(0,0,0,.35)" },
 };
 
+const OBSTACLE_ICONS = [
+  ["Kabel", "mdi:cable-data"], ["Forlængerledning", "mdi:power-socket-eu"], ["Sok", "mdi:sock"], ["Sko", "mdi:shoe-sneaker"],
+  ["Efterladenskaber", "mdi:emoticon-poop"], ["Tøj", "mdi:tshirt-crew"], ["Badevægt", "mdi:scale-bathroom"], ["Legetøj", "mdi:toy-brick"],
+  ["Kæledyr", "mdi:paw"], ["Skål", "mdi:bowl"], ["Skraldespand", "mdi:trash-can"], ["Fejebakke", "mdi:broom"], ["Møbelfod", "mdi:sofa"],
+];
+const obstacleIcon = (label) => (OBSTACLE_ICONS.find(([k]) => String(label || "").startsWith(k)) || [0, "mdi:alert-circle-outline"])[1];
+const fmtNum = (v, d = 1) => Number(v).toLocaleString("da-DK", { maximumFractionDigits: d });
+
 const mix = (c, k, base = 255) => c.map((v) => Math.round(v + (base - v) * k));
 const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
@@ -230,6 +238,22 @@ const CSS = `
   .layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
   .dev { position: absolute; transform: translate(-50%, -50%); pointer-events: auto; cursor: pointer; line-height: 0; }
   .dev ha-icon { --mdc-icon-size: 22px; filter: drop-shadow(0 1px 3px rgba(0,0,0,.7)); }
+  .obs { position: absolute; transform: translate(-50%, -50%); pointer-events: auto; cursor: pointer; line-height: 0;
+    background: rgba(255,149,0,.95); border-radius: 50%; padding: 3px; box-shadow: 0 1px 4px rgba(0,0,0,.45); }
+  .obs ha-icon { --mdc-icon-size: 14px; color: #fff; }
+  .tip { position: absolute; transform: translate(-50%, calc(-100% - 14px)); pointer-events: none; white-space: nowrap;
+    background: rgba(20,24,34,.88); color: #fff; font: 600 12px/1 Helvetica, Arial, sans-serif; padding: 6px 9px; border-radius: 8px; }
+  .selbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 8px 10px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.25)); }
+  .selbar .lbl { font: 600 13px/1.2 Helvetica, Arial, sans-serif; color: var(--primary-text-color); margin-right: auto; }
+  .selbar .btn.go { background: var(--primary-color, #2f7bff); color: var(--text-primary-color, #fff); border-color: transparent; }
+  .cons { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px 14px; padding: 8px 12px 12px; }
+  .cons .c { font: 12px/1.2 Helvetica, Arial, sans-serif; color: var(--secondary-text-color); cursor: pointer; }
+  .cons .c b { font-weight: 600; color: var(--primary-text-color); }
+  .cons .c .pc { float: right; }
+  .cons .bar { height: 5px; border-radius: 3px; background: var(--divider-color, rgba(127,127,127,.25)); margin-top: 4px; overflow: hidden; }
+  .cons .bar i { display: block; height: 100%; border-radius: 3px; background: #34c759; }
+  .cons .bar i.mid { background: #ff9f0a; }
+  .cons .bar i.low { background: #ff3b30; }
   .msg { padding: 24px 16px; color: var(--secondary-text-color); font: 14px/1.4 Helvetica, Arial, sans-serif; }
   .msg.err { color: var(--error-color, #db4437); }
 `;
@@ -258,7 +282,8 @@ class GlowVacuumMapCard extends HTMLElement {
     const old = this._config;
     this._config = {
       view: "2d", view_toggle: true, wall_height: 0.8, show_path: true, show_names: true, show_zones: true,
-      theme: "auto", glow_devices: "active", ...config,
+      theme: "auto", glow_devices: "active", room_select: true, show_cleaned: true, show_obstacles: true,
+      show_consumables: true, ...config,
     };
     if (!old || old.entity !== config.entity) {
       this._data = null;
@@ -267,6 +292,7 @@ class GlowVacuumMapCard extends HTMLElement {
     this._view = this._view || this._config.view;
     this._cam = null;
     this._glow = undefined;
+    this._sel = this._sel || new Set();
     this._build();
   }
 
@@ -276,7 +302,11 @@ class GlowVacuumMapCard extends HTMLElement {
     const pe = this._posEntity();
     const st = pe && hass.states[pe];
     const ver = st && st.attributes.map_version;
-    if (first || (ver && ver !== this._version) || (!this._data && !this._loading && Date.now() - (this._lastTry || 0) > 15000)) this._load();
+    const lc = st && st.attributes.last_clean;
+    const runSig = `${st && st.attributes.moving ? 1 : 0}:${lc ? lc.end : ""}`;
+    const runChanged = this._runSig !== undefined && runSig !== this._runSig;
+    this._runSig = runSig;
+    if (first || runChanged || (ver && ver !== this._version) || (!this._data && !this._loading && Date.now() - (this._lastTry || 0) > 15000)) this._load();
     if (st && this._data) this._setPose(st.attributes);
     if (this._config.glow_layout && this._glow === undefined) this._loadGlow();
     this._updateInfo();
@@ -322,6 +352,7 @@ class GlowVacuumMapCard extends HTMLElement {
         this._data = d;
         this._version = d.map.version;
         this._prepare();
+        this._renderCons();
         const st = this._hass.states[this._posEntity()];
         this._setPose(st ? st.attributes : { x: d.robot && d.robot.x, y: d.robot && d.robot.y, angle: d.robot && d.robot.a }, true);
         this._msg(null);
@@ -380,6 +411,7 @@ class GlowVacuumMapCard extends HTMLElement {
     // grid rows run upwards (row 0 = lowest y); the drawing has y pointing down
     this._boxes = wallBoxes(this._grid, m.width, m.height).map(([x0, y0, x1, y1]) => [x0, m.height - y1, x1, m.height - y0]);
     this._floorCanvas = {}; // per theme+mode
+    this._selTex = null;
     this._calibrateGlow();
   }
 
@@ -425,7 +457,9 @@ class GlowVacuumMapCard extends HTMLElement {
         ${c.title ? `<h1 class="card-header">${this._esc(c.title)}</h1>` : ""}
         <div class="toolbar"><div class="info"></div><div class="spacer"></div><button class="btn reset" title="Nulstil visning" hidden>⟲</button>${toggle}</div>
         <div class="msg" hidden></div>
-        <div class="wrap"><canvas></canvas><div class="layer"></div></div>
+        <div class="wrap"><canvas></canvas><div class="layer"></div><div class="tip" hidden></div></div>
+        <div class="selbar" hidden></div>
+        <div class="cons" hidden></div>
       </ha-card>`;
     const root = this.shadowRoot;
     this._canvas = root.querySelector("canvas");
@@ -434,8 +468,13 @@ class GlowVacuumMapCard extends HTMLElement {
     const vb = root.querySelector(".viewbtn");
     if (vb) vb.addEventListener("click", () => { this._view = this._view === "3d" ? "2d" : "3d"; this._cam = null; this._syncButtons(); this._resize(); });
     root.querySelector(".reset").addEventListener("click", () => { this._cam = null; this._syncButtons(); this._render(); });
+    this._tipEl = root.querySelector(".tip");
+    this._selbar = root.querySelector(".selbar");
+    this._consEl = root.querySelector(".cons");
     this._bindGestures();
     this._syncButtons();
+    this._renderSelbar();
+    this._renderCons();
     if (this._ro) this._ro.observe(this._wrap);
     if (this._data) this._resize();
   }
@@ -467,7 +506,18 @@ class GlowVacuumMapCard extends HTMLElement {
     const room = st ? st.state : "";
     const moving = st && st.attributes.moving;
     const vs = vac ? (this._hass.formatEntityState ? this._hass.formatEntityState(vac) : vac.state) : "";
-    el.innerHTML = `<span class="dot${moving ? " on" : ""}"></span>${this._esc([vs, room && room !== "unknown" ? room : ""].filter(Boolean).join(" · "))}`;
+    const parts = [vs, room && room !== "unknown" ? room : ""];
+    const d = this._data;
+    if (moving && d && d.area_m2) parts.push(`${fmtNum(d.area_m2)} m²`);
+    const lr = (st && st.attributes.last_clean) || (d && d.last_run);
+    if (!moving && lr && lr.end) {
+      const t = new Date(lr.end * 1000);
+      const today = new Date().toDateString() === t.toDateString();
+      const when = today ? t.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" })
+        : t.toLocaleDateString("da-DK", { day: "numeric", month: "short" }) + " " + t.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
+      parts.push(`Sidst ${when}${lr.area_m2 ? ` · ${fmtNum(lr.area_m2)} m²` : ""}${lr.minutes != null ? ` · ${lr.minutes} min` : ""}`);
+    }
+    el.innerHTML = `<span class="dot${moving ? " on" : ""}"></span>${this._esc(parts.filter(Boolean).join(" · "))}`;
   }
 
   /* ---------------- camera & gestures ---------------- */
@@ -494,7 +544,7 @@ class GlowVacuumMapCard extends HTMLElement {
     let start = null;
     const camNow = () => (this._cam = this._cam || this._defaultCam());
     el.addEventListener("pointerdown", (e) => {
-      if (e.target.closest && e.target.closest(".dev")) return;
+      if (e.target.closest && e.target.closest(".dev, .obs")) return;
       el.setPointerCapture(e.pointerId);
       pts.set(e.pointerId, [e.clientX, e.clientY]);
       const c = camNow();
@@ -568,9 +618,109 @@ class GlowVacuumMapCard extends HTMLElement {
       if (Math.hypot(sx - x, sy - y) < 28) {
         const id = this._data.vacuum_entity || this._config.entity;
         this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: id }, bubbles: true, composed: true }));
+        return;
       }
     }
+    this._hideTip();
+    const room = this._roomAt(x, y);
+    if (room && this._canClean()) {
+      if (this._sel.has(room.id)) this._sel.delete(room.id); else this._sel.add(room.id);
+      this._renderSelbar();
+      this._render();
+    }
   }
+
+  /** The robot room under a screen point (CSS px), via the floor plane's inverse transform. */
+  _roomAt(x, y) {
+    const M = this._planeM, m = this._data && this._data.map;
+    if (!M || !m) return null;
+    const [a, b, c, d, e, f] = M;
+    const det = a * d - b * c;
+    if (!det) return null;
+    const px = x - e, py = y - f;
+    const cx = (d * px - c * py) / det, cy = (-b * px + a * py) / det;
+    const gx = Math.floor(cx), gy = m.height - 1 - Math.floor(cy);
+    if (gx < 0 || gy < 0 || gx >= m.width || gy >= m.height) return null;
+    // a tap on a wall or a doorway still counts: look at the nearest room cell within ~2 cells
+    for (let r = 0; r <= 2; r++)
+      for (let dy = -r; dy <= r; dy++)
+        for (let dx = -r; dx <= r; dx++) {
+          const X = gx + dx, Y = gy + dy;
+          if (X < 0 || Y < 0 || X >= m.width || Y >= m.height) continue;
+          const v = this._grid[Y * m.width + X];
+          const room = v >= C_ROOM0 && m.rooms.find((q) => q.class === v);
+          if (room) return room;
+        }
+    return null;
+  }
+
+  _canClean() {
+    return this._config.room_select !== false && !!(this._hass && this._hass.services && this._hass.services.glow_vacuum_map
+      && this._hass.services.glow_vacuum_map.clean_rooms);
+  }
+
+  _renderSelbar() {
+    const bar = this._selbar;
+    if (!bar) return;
+    // in the order they were picked (that is the cleaning order)
+    const rooms = this._data ? [...this._sel].map((id) => this._data.map.rooms.find((r) => r.id === id)).filter(Boolean) : [];
+    if (!rooms.length) { bar.hidden = true; bar.innerHTML = ""; return; }
+    bar.hidden = false;
+    const names = rooms.map((r) => r.name).join(", ");
+    bar.innerHTML = `<span class="lbl">${this._esc(names)}</span>
+      <button class="btn go" data-m="vacuum">Støvsug</button><button class="btn go" data-m="mop">Mop</button>
+      <button class="btn go" data-m="both">Begge</button><button class="btn" data-m="x" title="Fravælg">✕</button>`;
+    bar.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => this._startClean(b.dataset.m)));
+  }
+
+  async _startClean(mode) {
+    if (mode === "x") { this._sel.clear(); this._renderSelbar(); this._render(); return; }
+    const rooms = [...this._sel].filter((id) => this._data.map.rooms.some((r) => r.id === id));
+    if (!rooms.length) return;
+    const bar = this._selbar;
+    bar.querySelectorAll("button").forEach((b) => (b.disabled = true));
+    try {
+      await this._hass.callService("glow_vacuum_map", "clean_rooms", { entity_id: this._posEntity() || this._config.entity, rooms, mode });
+      this._sel.clear();
+      this._renderSelbar();
+      this._render();
+    } catch (e) {
+      bar.querySelectorAll("button").forEach((b) => (b.disabled = false));
+      const lbl = bar.querySelector(".lbl");
+      if (lbl) lbl.textContent = `Kunne ikke starte: ${(e && e.message) || e}`;
+    }
+  }
+
+  _renderCons() {
+    const el = this._consEl;
+    if (!el) return;
+    const c = this._data && this._data.consumables;
+    const rows = c && this._config.show_consumables !== false ? Object.values(c).filter((p) => p.percent != null) : [];
+    if (!rows.length) { el.hidden = true; el.innerHTML = ""; return; }
+    el.hidden = false;
+    el.innerHTML = rows.map((p) => {
+      const pc = Math.max(0, Math.min(100, Math.round(p.percent)));
+      const cls = pc <= 10 ? "low" : pc <= 30 ? "mid" : "";
+      const left = p.hours != null ? ` · ${fmtNum(p.hours, 0)} t` : "";
+      const ent = (p.entities && p.entities[0]) || "";
+      return `<div class="c" data-e="${this._esc(ent)}"><b>${this._esc(p.name)}</b><span class="pc">${pc} %${left}</span><div class="bar"><i class="${cls}" style="width:${pc}%"></i></div></div>`;
+    }).join("");
+    el.querySelectorAll(".c").forEach((d) => d.addEventListener("click", () => {
+      if (d.dataset.e) this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: d.dataset.e }, bubbles: true, composed: true }));
+    }));
+  }
+
+  _showTip(text, x, y) {
+    const t = this._tipEl;
+    if (!t) return;
+    t.textContent = text;
+    t.style.left = `${x}px`; t.style.top = `${y}px`;
+    t.hidden = false;
+    clearTimeout(this._tipTimer);
+    this._tipTimer = setTimeout(() => this._hideTip(), 3500);
+  }
+
+  _hideTip() { if (this._tipEl) this._tipEl.hidden = true; }
 
   _resize() {
     if (!this._canvas || !this._data) return;
@@ -677,6 +827,10 @@ class GlowVacuumMapCard extends HTMLElement {
     this._proj = proj;
     const depth = (x, y, z = 0) => (x - cx0) * sy + (y - cy0) * cy + z * 0.001;
     // plane transform (cell coords at height z -> screen), in CSS px
+    {
+      const a = cy * s, b = sy * sp * s, c = -sy * s, d = cy * sp * s;
+      this._planeM = [a, b, c, d, ox - (cx0 * a + cy0 * c), oy - (cx0 * b + cy0 * d)];
+    }
     const plane = (z = 0) => {
       const a = cy * s, b = sy * sp * s, c = -sy * s, d = cy * sp * s;
       const e = ox - (cx0 * a + cy0 * c), f = oy - (cx0 * b + cy0 * d) - z * cp * s;
@@ -696,6 +850,11 @@ class GlowVacuumMapCard extends HTMLElement {
       ctx.drawImage(tex, 0, 0, m.width, m.height);
       ctx.restore();
     } else ctx.drawImage(tex, 0, 0, m.width, m.height);
+    if (this._sel && this._sel.size) {
+      ctx.globalAlpha = 0.55;
+      ctx.drawImage(this._selTexture(), 0, 0, m.width, m.height);
+      ctx.globalAlpha = 1;
+    }
 
     // zones & path on the floor
     const mm = (x, y) => this._cell(x, y);
@@ -712,8 +871,20 @@ class GlowVacuumMapCard extends HTMLElement {
       }
     }
     const st = this._hass && this._hass.states[this._posEntity()];
+    const live = !!(st && st.attributes.moving) || !!this._data.active;
     let path = m.path || [];
+    const lrp = this._data.last_run && this._data.last_run.path;
+    if (!live && Array.isArray(lrp) && lrp.length > 1) path = lrp;
     if (st && st.attributes.moving && Array.isArray(st.attributes.path_tail) && st.attributes.path_tail.length) path = path.concat(st.attributes.path_tail);
+    if (this._config.show_cleaned !== false && path.length > 1) {
+      // the strip the robot has cleaned: ~30 cm wide along its path
+      ctx.beginPath();
+      path.forEach((p, i) => { const q = mm(p[0], p[1]); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); });
+      ctx.lineJoin = "round"; ctx.lineCap = "round";
+      ctx.lineWidth = Number(this._config.cleaned_width ?? 300) / m.resolution;
+      ctx.strokeStyle = theme === "day" ? (live ? "rgba(52,199,89,.22)" : "rgba(80,120,200,.16)") : (live ? "rgba(52,199,89,.28)" : "rgba(150,180,255,.16)");
+      ctx.stroke();
+    }
     if (this._config.show_path !== false && path.length > 1) {
       ctx.beginPath();
       path.forEach((p, i) => { const q = mm(p[0], p[1]); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); });
@@ -750,6 +921,27 @@ class GlowVacuumMapCard extends HTMLElement {
       }
     }
     this._layoutDevices();
+  }
+
+  /** Selected rooms as a highlight texture (same layout as the floor texture). */
+  _selTexture() {
+    const key = [...this._sel].sort().join(",");
+    if (this._selTex && this._selTex.key === key) return this._selTex.cv;
+    const m = this._data.map, g = this._grid;
+    const cls = new Set(m.rooms.filter((r) => this._sel.has(r.id)).map((r) => r.class));
+    const cv = document.createElement("canvas");
+    cv.width = m.width; cv.height = m.height;
+    const ctx = cv.getContext("2d");
+    const img = ctx.createImageData(m.width, m.height);
+    for (let y = 0; y < m.height; y++)
+      for (let x = 0; x < m.width; x++) {
+        if (!cls.has(g[y * m.width + x])) continue;
+        const o = ((m.height - 1 - y) * m.width + x) * 4;
+        img.data[o] = 47; img.data[o + 1] = 123; img.data[o + 2] = 255; img.data[o + 3] = 255;
+      }
+    ctx.putImageData(img, 0, 0);
+    this._selTex = { key, cv };
+    return cv;
   }
 
   _box(ctx, proj, [x0, y0, x1, y1], h, T, yaw, dpr) {
@@ -835,10 +1027,16 @@ class GlowVacuumMapCard extends HTMLElement {
   _layoutDevices() {
     if (!this._layer) return;
     const g = this._glow && this._glow.match;
-    if (!g || !this._proj || !this._hass || this._config.glow_devices === "none") { this._layer.innerHTML = ""; return; }
+    const html = [];
+    const obs = this._data && this._config.show_obstacles !== false ? this._data.map.obstacles || [] : [];
+    if (this._proj) for (const o of obs) {
+      const [cx, cy] = this._cell(o.x, o.y);
+      const [sx, sy] = this._proj(cx, cy, 0);
+      html.push(`<div class="obs" data-l="${this._esc(o.label || "Forhindring")}" style="left:${sx.toFixed(1)}px;top:${sy.toFixed(1)}px" title="${this._esc(o.label || "Forhindring")}"><ha-icon icon="${obstacleIcon(o.label)}"></ha-icon></div>`);
+    }
+    if (!g || !this._proj || !this._hass || this._config.glow_devices === "none") { this._setLayer(html); return; }
     const mode = this._config.glow_devices;
     const T = g.cal;
-    const html = [];
     const ACTIVE = ["on", "open", "playing", "cleaning", "mowing", "returning", "heating", "cooling", "unlocked"];
     for (const d of g.floor.devices || []) {
       if (!d.entity || d.type === "label") continue;
@@ -855,12 +1053,21 @@ class GlowVacuumMapCard extends HTMLElement {
       if (on && s.attributes.rgb_color) color = `rgb(${s.attributes.rgb_color.join(",")})`;
       html.push(`<div class="dev" data-e="${this._esc(d.entity)}" style="left:${sx.toFixed(1)}px;top:${sy.toFixed(1)}px" title="${this._esc(s.attributes.friendly_name || d.entity)}"><ha-icon icon="${this._esc(icon)}" style="color:${color}"></ha-icon></div>`);
     }
+    this._setLayer(html);
+  }
+
+  _setLayer(html) {
     const sig = html.join("");
     if (sig === this._devSig) return;
     this._devSig = sig;
     this._layer.innerHTML = sig;
     this._layer.querySelectorAll(".dev").forEach((el) =>
       el.addEventListener("click", () => this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: el.dataset.e }, bubbles: true, composed: true }))));
+    this._layer.querySelectorAll(".obs").forEach((el) =>
+      el.addEventListener("click", (e) => {
+        e.stopPropagation();
+        this._showTip(el.dataset.l, parseFloat(el.style.left), parseFloat(el.style.top));
+      }));
   }
 }
 

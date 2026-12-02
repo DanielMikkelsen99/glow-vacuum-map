@@ -154,6 +154,7 @@ class VacuumMap:
     no_go: list[list[float]] = field(default_factory=list)
     no_mop: list[list[float]] = field(default_factory=list)
     walls: list[list[float]] = field(default_factory=list)
+    obstacles: list[dict] = field(default_factory=list)  # {x, y, type, label} in mm
     stats: dict = field(default_factory=dict)
     version: str = ""
 
@@ -236,6 +237,7 @@ class VacuumMap:
             "no_go": self.no_go,
             "no_mop": self.no_mop,
             "walls": self.walls,
+            "obstacles": self.obstacles,
         }
 
     def summary(self) -> dict[str, Any]:
@@ -249,6 +251,88 @@ class VacuumMap:
             ],
             "charger": [round(self.charger["x"]), round(self.charger["y"])] if self.charger else None,
         }
+
+
+# --------------------------------------------------------------------------- obstacles & cleaned area
+
+# Words in an obstacle's type (Roborock description, Dreame type name) -> Danish label.
+_OBSTACLE_WORDS = (
+    (("cable", "wire", "cord", "thread"), "Kabel"),
+    (("power_strip", "extension", "strip"), "Forlængerledning"),
+    (("sock",), "Sok"),
+    (("shoe",), "Sko"),
+    (("poo", "feces", "pet_waste", "excrement"), "Efterladenskaber"),
+    (("cloth", "fabric", "towel"), "Tøj / stof"),
+    (("scale",), "Badevægt"),
+    (("toy",), "Legetøj"),
+    (("pet", "cat", "dog"), "Kæledyr"),
+    (("bowl",), "Skål"),
+    (("trash", "bin", "can"), "Skraldespand"),
+    (("dustpan",), "Fejebakke"),
+    (("base", "pedestal", "furniture", "chair", "table"), "Møbelfod"),
+)
+# Roborock obstacle type numbers (from the map format).
+ROBOROCK_OBSTACLES = {0: "cable", 2: "shoes", 3: "poop", 5: "extension cord", 9: "weighting scale", 10: "clothes",
+                      25: "dustpan", 26: "furniture", 27: "furniture", 34: "clothes", 48: "cable", 49: "pet", 50: "pet", 51: "fabric"}
+
+
+def obstacle_label(kind: Any) -> str:
+    """A Danish label for an obstacle type (a word, a name or a number we know nothing about)."""
+    t = str(kind or "").lower().replace(" ", "_")
+    for words, label in _OBSTACLE_WORDS:
+        if any(w in t for w in words):
+            return label
+    return "Forhindring"
+
+
+def make_obstacle(x: Any, y: Any, kind: Any = None) -> dict | None:
+    try:
+        fx, fy = float(x), float(y)
+    except (TypeError, ValueError):
+        return None
+    if abs(fx) > 1e6 or abs(fy) > 1e6:
+        return None
+    return {"x": round(fx), "y": round(fy), "type": kind if isinstance(kind, (int, str)) else None, "label": obstacle_label(kind)}
+
+
+def path_area_m2(path: list[list[float]], width_mm: float = 300.0, cell_mm: float = 50.0) -> float:
+    """Floor the robot has covered: its path drawn with the cleaning width, counted on a grid."""
+    if len(path) < 2:
+        return 0.0
+    r = width_mm / 2
+    rc = max(1, int(round(r / cell_mm)))
+    cells: set[tuple[int, int]] = set()
+    disc = [(dx, dy) for dx in range(-rc, rc + 1) for dy in range(-rc, rc + 1) if dx * dx + dy * dy <= rc * rc]
+    for (x0, y0), (x1, y1) in zip(path, path[1:]):
+        n = max(1, int(math.hypot(x1 - x0, y1 - y0) / (cell_mm / 2)))
+        if n > 4000:  # a jump (relocalised), not a stretch it cleaned
+            continue
+        for k in range(n + 1):
+            cx = int(round((x0 + (x1 - x0) * k / n) / cell_mm))
+            cy = int(round((y0 + (y1 - y0) * k / n) / cell_mm))
+            for dx, dy in disc:
+                cells.add((cx + dx, cy + dy))
+    return round(len(cells) * (cell_mm / 1000) ** 2, 1)
+
+
+def find_obstacles(payload: Any) -> list[dict]:
+    """Obstacles in a map JSON whatever the key ("ai_obstacle", "obstacles", ...): lists [x, y, type, ...] or dicts."""
+    out: list[dict] = []
+    if not isinstance(payload, dict):
+        return out
+    for k, v in payload.items():
+        if "obstacle" not in str(k).lower() or not isinstance(v, list):
+            continue
+        for o in v:
+            if isinstance(o, (list, tuple)) and len(o) >= 2:
+                ob = make_obstacle(o[0], o[1], o[2] if len(o) > 2 else None)
+            elif isinstance(o, dict):
+                ob = make_obstacle(o.get("x"), o.get("y"), o.get("type", o.get("name", o.get("label"))))
+            else:
+                ob = None
+            if ob:
+                out.append(ob)
+    return out[:200]
 
 
 # --------------------------------------------------------------------------- parsing
@@ -448,6 +532,7 @@ def parse_payload(payload: dict, room_names: dict[int, str] | None = None) -> Va
                 m.no_mop.append(flat)
             else:
                 m.no_go.append(flat)
+    m.obstacles = find_obstacles(payload)
     for w in payload.get("fb_walls") or []:
         wp = w.get("wall_points") if isinstance(w, dict) else None
         if isinstance(wp, list) and len(wp) == 4:

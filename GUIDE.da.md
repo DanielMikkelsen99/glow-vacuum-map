@@ -109,6 +109,10 @@ glow_layout: dashboard-forside   # adressen på dashboardet med din Glow Floorpl
 
 - Med `glow_layout` **drejes kortet, så det vender som din plantegning**, og lamper og maskiner fra Glow, der er tændt, vises på kortet.
 - 3D: træk for at dreje og vippe, knib eller scroll for at zoome, dobbelttryk for at nulstille.
+- **Rengør rum:** tryk på et eller flere rum, og tryk så **Støvsug**, **Mop** eller **Begge**. Rummene gøres rent i den rækkefølge, du trykkede. I Glow Floorplan holder du fingeren på et rum for de samme knapper.
+- Det areal, robotten har gjort rent, males grønt, mens den kører; bagefter bliver sidste rengøring stående (blå) med tidspunkt, m² og minutter øverst.
+- Forhindringer, kameraet har set (sokker, kabler, sko …), vises som orange ikoner; tryk på et for at se, hvad det er.
+- Børster, filter og moppe vises som bjælker under kortet og som sensorer, du kan bruge i automatiseringer.
 - Alle indstillinger står i [README](README.md#card).
 
 ---
