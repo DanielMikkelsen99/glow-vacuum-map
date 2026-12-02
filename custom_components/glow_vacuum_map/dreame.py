@@ -29,7 +29,7 @@ from typing import Any
 
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
-from .mapdata import C_FLOOR, C_ROOM0, C_WALL, ROOM_COLORS, Room, VacuumMap, _simplify
+from .mapdata import C_FLOOR, C_ROOM0, C_WALL, ROOM_COLORS, Room, VacuumMap, _simplify, find_obstacles, make_obstacle
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -134,6 +134,7 @@ def parse_binary(raw: bytes) -> VacuumMap:
     m.no_go = [_rect(r) for r in vw.get("rect") or [] if len(r) >= 4]
     m.no_mop = [_rect(r) for r in vw.get("mop") or [] if len(r) >= 4]
     m.walls = [[float(v) for v in l[:4]] for l in vw.get("line") or [] if len(l) >= 4]
+    m.obstacles = find_obstacles(js)
     m.stats = {"format": "dreame", "keys": sorted(js.keys()), "frame": "I"}
     m.version = hashlib.sha1(raw).hexdigest()[:12]
     return m
@@ -367,6 +368,12 @@ def from_tasshack(md: Any) -> VacuumMap:
             m.walls.append([float(ln.x0), float(ln.y0), float(ln.x1), float(ln.y1)])
         except (AttributeError, TypeError):
             pass
+    obs = getattr(md, "obstacles", None) or {}
+    for o in (obs.values() if isinstance(obs, dict) else obs):
+        t = getattr(o, "type", None)
+        ob = make_obstacle(getattr(o, "x", None), getattr(o, "y", None), getattr(t, "name", t))
+        if ob:
+            m.obstacles.append(ob)
     m.stats = {"format": "dreame-vacuum-integration"}
     m.version = hashlib.sha1(bytes(seg) + json.dumps([m.robot, len(m.path)]).encode()).hexdigest()[:12]
     return m

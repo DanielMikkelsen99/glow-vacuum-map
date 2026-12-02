@@ -58,6 +58,11 @@ glow_layout: dashboard-forside   # optional: show Glow Floorplan devices on the 
 | `glow_devices` | `active` | `active` (on/running), `all` or `none` |
 | `room_map` | – | `{ "robot room name": "plan room name" }` when names differ |
 | `height` / `aspect_ratio` | auto | Fixed size |
+| `room_select` | `true` | Tap rooms to pick them, then **Vacuum / Mop / Both** cleans them (in the order you picked) |
+| `show_cleaned` | `true` | Paint the strip the robot has cleaned (live, then the last run until the next start) |
+| `cleaned_width` | `300` | Width of that strip in mm |
+| `show_obstacles` | `true` | Obstacles the robot's camera has seen, as icons (tap one for its type) |
+| `show_consumables` | `true` | Bars for brushes, filter, mop … under the map |
 
 3D: drag to turn and tilt, pinch or scroll to zoom, shift-drag (or two fingers) to move, double-tap to reset. Tap the robot for its controls.
 
@@ -65,7 +70,18 @@ glow_layout: dashboard-forside   # optional: show Glow Floorplan devices on the 
 
 - `image.<name>_kort` — the map as PNG (options: scale, rotation, names, dark).
 - `sensor.<name>_kort_position` — state is the room the robot is in; attributes `x`, `y` (mm), `angle`, `moving`, `rooms`, `path_tail`, `vacuum_entity`.
+- `sensor.<name>_<part>` — consumables found on the robot's own device (main brush, side brush, filter, mop, dust bag, sensors, detergent) as % left, with `hours_left`.
+- The position sensor's `last_clean` attribute: start, end, minutes and m² of the last cleaning.
 - Action `glow_vacuum_map.refresh` fetches the map now.
+- Action `glow_vacuum_map.clean_rooms` cleans rooms: `entity_id` (the position sensor, optional with one robot), `rooms` (robot room ids, as in the `rooms` attribute) and `mode` (`vacuum`, `mop` or `both`). The integration sends the command itself: MIoT through the Xiaomi/Dreame cloud, the Roborock cloud, or through the Dreame Vacuum / Roborock integration when the map comes from a bridge.
+
+```yaml
+action: glow_vacuum_map.clean_rooms
+data:
+  entity_id: sensor.x20_pro_kort_position
+  rooms: [8, 19]
+  mode: both
+```
 
 ## How it works
 
@@ -82,13 +98,17 @@ If a map does not decode, download the diagnostics (Settings → Devices & servi
 python3 tests/test_mapdata.py     # Xiaomi: decryption, parser, PNG (needs Pillow + cryptography)
 python3 tests/test_dreame.py      # Dreame: encrypted files, v3 layout, the Dreame Vacuum bridge (numpy)
 python3 tests/test_roborock.py    # Roborock: RRMap blocks, rooms, room names
+python3 tests/test_obstacles.py   # obstacles in all three map formats, cleaned area
+python3 tests/test_consumables.py # brushes, filter … from the robot's sensors
+python3 tests/test_commands.py    # room-cleaning commands per brand
 node tests/js/card.test.js        # the card in headless Chrome (Playwright)
+node tests/js/features.test.js    # picking rooms, obstacles, consumables, last run
 ```
 
 ---
 
 ## Kort fortalt på dansk
 
-Integrationen henter Xiaomi-, Dreame- og Roborock-støvsugeres kort fra skyen, så der skal ikke bruges IP-adresse eller token. Installér via Marketplace som brugerdefineret repository, tilføj integrationen *Glow Vacuum Map*, log ind (evt. med koden Xiaomi sender på mail) og vælg støvsugeren. Kortet `custom:glow-vacuum-map-card` viser kortet i 2D eller 3D, og i Glow Floorplan flytter støvsuger-ikonet sig nu live rundt på plantegningen.
+Integrationen henter Xiaomi-, Dreame- og Roborock-støvsugeres kort fra skyen, så der skal ikke bruges IP-adresse eller token. Installér via Marketplace som brugerdefineret repository, tilføj integrationen *Glow Vacuum Map*, log ind (evt. med koden Xiaomi sender på mail) og vælg støvsugeren. Kortet `custom:glow-vacuum-map-card` viser kortet i 2D eller 3D, og i Glow Floorplan flytter støvsuger-ikonet sig nu live rundt på plantegningen. Tryk på rum for at vælge dem og start Støvsug, Mop eller Begge; kortet viser også det rengjorte areal, forhindringer og sliddele.
 
 MIT licence.

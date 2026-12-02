@@ -109,6 +109,10 @@ glow_layout: dashboard-home    # url of the dashboard with your Glow Floorplan
 
 - With `glow_layout` the map **turns to face the same way as your floor plan**, and shows the lamps and appliances from Glow that are on.
 - 3D: drag to turn and tilt, pinch or scroll to zoom, double-tap to reset.
+- **Clean rooms:** tap one or more rooms, then press **Vacuum**, **Mop** or **Both**. The rooms are cleaned in the order you tapped them. In Glow Floorplan, hold a room for the same buttons.
+- The strip the robot has cleaned is painted green while it runs; afterwards the last run stays (blue) with its time, m² and minutes at the top.
+- Obstacles the camera found (socks, cables, shoes …) show as orange icons; tap one to see what it is.
+- Brushes, filter and mop show as bars under the map, and as sensors you can use in automations.
 - All options are in the [README](README.md#card).
 
 ---

@@ -506,6 +506,16 @@ class XiaomiCloud:
                 out[(int(item["siid"]), int(item["piid"]))] = item["value"]
         return out
 
+    async def set_props(self, did: str, props: list[tuple[int, int, Any]]) -> Any:
+        """Writes MIoT properties through the cloud."""
+        r = await self.call("/miotspec/prop/set", {"params": [{"did": did, "siid": s, "piid": p, "value": v} for s, p, v in props]})
+        return (r or {}).get("result")
+
+    async def action(self, did: str, siid: int, aiid: int, params: list[dict]) -> Any:
+        """Runs a MIoT action through the cloud; params are [{"piid": n, "value": v}, ...]."""
+        r = await self.call(f"/v2/home/rpc/{did}", {"method": "action", "params": {"did": did, "siid": siid, "aiid": aiid, "in": params}})
+        return (r or {}).get("result")
+
     async def get_file_url(self, obj_name: str) -> str | None:
         """Signed download URL for a cloud object such as '<uid>/<did>/0'."""
         for path in ("/v2/home/get_interim_file_url", "/v2/home/get_interim_file_url_pro"):

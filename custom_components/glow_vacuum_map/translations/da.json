@@ -122,6 +122,24 @@
     "refresh": {
       "name": "Opdater kort",
       "description": "Hent kortet fra Xiaomi-skyen nu."
+    },
+    "clean_rooms": {
+      "name": "Rengør rum",
+      "description": "Rengør de valgte rum med robotten bag dette kort (Xiaomi, Dreame eller Roborock).",
+      "fields": {
+        "entity_id": {
+          "name": "Robot",
+          "description": "Kortets position-sensor eller støvsugeren. Kan udelades, hvis der kun er én robot."
+        },
+        "rooms": {
+          "name": "Rum",
+          "description": "Robottens rum-id'er, som de står i position-sensorens rooms-attribut."
+        },
+        "mode": {
+          "name": "Tilstand",
+          "description": "vacuum (støvsug), mop eller both (begge)."
+        }
+      }
     }
   }
 }
