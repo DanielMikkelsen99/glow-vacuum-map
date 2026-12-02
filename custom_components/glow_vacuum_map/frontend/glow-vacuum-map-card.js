@@ -8,7 +8,7 @@
  */
 
 (() => {
-const GVM_VERSION = "0.4.0";
+const GVM_VERSION = "0.5.0";
 const GVM_TAG = "glow-vacuum-map-card";
 const GVM_EDITOR_TAG = "glow-vacuum-map-card-editor";
 
@@ -208,8 +208,41 @@ const OBSTACLE_ICONS = [
   ["Efterladenskaber", "mdi:emoticon-poop"], ["Tøj", "mdi:tshirt-crew"], ["Badevægt", "mdi:scale-bathroom"], ["Legetøj", "mdi:toy-brick"],
   ["Kæledyr", "mdi:paw"], ["Skål", "mdi:bowl"], ["Skraldespand", "mdi:trash-can"], ["Fejebakke", "mdi:broom"], ["Møbelfod", "mdi:sofa"],
 ];
+/* ---------- Language: Danish texts are the keys, English below ---------- */
+
+let LANG = "da";
+function setLang(config, hass) {
+  const want = config && config.language && config.language !== "auto" ? config.language : (hass && ((hass.locale && hass.locale.language) || hass.language)) || "da";
+  LANG = String(want).toLowerCase().startsWith("da") ? "da" : "en";
+}
+const EN = {
+  "Vælg kortets position-sensor (sensor.*_position) eller støvsugeren som entity": "Choose the map's position sensor (sensor.*_position) or the vacuum as entity",
+  "Venter på det første kort fra skyen …": "Waiting for the first map from the cloud …",
+  "Kunne ikke hente kortet: {err}": "Could not load the map: {err}",
+  "Ingen Glow Floorplan på det dashboard": "No Glow Floorplan on that dashboard",
+  "Skift mellem 2D og 3D": "Switch between 2D and 3D", "Nulstil visning": "Reset view",
+  "Støvsug": "Vacuum", "Mop": "Mop", "Begge": "Both", "Fravælg": "Clear selection", "Kunne ikke starte: {err}": "Could not start: {err}",
+  "Sidst {when}": "Last {when}",
+  "Forhindring": "Obstacle", "Kabel": "Cable", "Forlængerledning": "Extension cord", "Sok": "Sock", "Sko": "Shoes", "Efterladenskaber": "Pet waste",
+  "Tøj / stof": "Clothes / fabric", "Badevægt": "Scale", "Legetøj": "Toy", "Kæledyr": "Pet", "Skål": "Bowl", "Skraldespand": "Bin", "Fejebakke": "Dustpan", "Møbelfod": "Furniture leg",
+  "Hovedbørste": "Main brush", "Sidebørste": "Side brush", "Filter": "Filter", "Moppe": "Mop pad", "Støvpose": "Dust bag", "Sensorer": "Sensors", "Rengøringsmiddel": "Detergent",
+  "{n} t": "{n} h",
+  "Kort (position-sensor)": "Map (position sensor)", "Titel": "Title", "Standardvisning": "Default view", "Drej kortet": "Turn the map",
+  "Automatisk (som Glow-plantegningen)": "Automatic (like the Glow floor plan)", "Væghøjde i 3D (m)": "Wall height in 3D (m)",
+  "Glow Floorplan-dashboard (vis enheder på kortet)": "Glow Floorplan dashboard (show devices on the map)", "fx dashboard-forside": "e.g. dashboard-home",
+  "Glow-enheder": "Glow devices", "Kun dem der er tændt/kører": "Only those on/running", "Alle": "All", "Ingen": "None",
+  "Sprog": "Language", "Automatisk (Home Assistants sprog)": "Automatic (Home Assistant's language)",
+  "Live kort over støvsugeren i 2D og 3D": "Live map of your robot vacuum in 2D and 3D",
+};
+function tx(key, vars) {
+  let out = LANG === "da" ? key : EN[key] !== undefined ? EN[key] : key;
+  if (vars) out = out.replace(/\{(\w+)\}/g, (m, k) => (vars[k] === undefined ? m : vars[k]));
+  return out;
+}
+const locale = () => (LANG === "da" ? "da-DK" : "en-GB");
+
 const obstacleIcon = (label) => (OBSTACLE_ICONS.find(([k]) => String(label || "").startsWith(k)) || [0, "mdi:alert-circle-outline"])[1];
-const fmtNum = (v, d = 1) => Number(v).toLocaleString("da-DK", { maximumFractionDigits: d });
+const fmtNum = (v, d = 1) => Number(v).toLocaleString(locale(), { maximumFractionDigits: d });
 
 const mix = (c, k, base = 255) => c.map((v) => Math.round(v + (base - v) * k));
 const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
@@ -278,7 +311,8 @@ class GlowVacuumMapCard extends HTMLElement {
   }
 
   setConfig(config) {
-    if (!config || !config.entity) throw new Error("Vælg kortets position-sensor (sensor.*_position) eller støvsugeren som entity");
+    setLang(config, this._hass);
+    if (!config || !config.entity) throw new Error(tx("Vælg kortets position-sensor (sensor.*_position) eller støvsugeren som entity"));
     const old = this._config;
     this._config = {
       view: "2d", view_toggle: true, wall_height: 0.8, show_path: true, show_names: true, show_zones: true,
@@ -299,6 +333,8 @@ class GlowVacuumMapCard extends HTMLElement {
   set hass(hass) {
     const first = !this._hass;
     this._hass = hass;
+    setLang(this._config, hass);
+    if (this._builtLang && this._builtLang !== LANG) this._build();
     const pe = this._posEntity();
     const st = pe && hass.states[pe];
     const ver = st && st.attributes.map_version;
@@ -347,7 +383,7 @@ class GlowVacuumMapCard extends HTMLElement {
       const d = await this._hass.callWS({ type: "glow_vacuum_map/map", entity_id: this._config.entity });
       this._error = null;
       if (!d.map) {
-        this._msg("Venter på det første kort fra Xiaomi-skyen …");
+        this._msg(tx("Venter på det første kort fra skyen …"));
       } else {
         this._data = d;
         this._version = d.map.version;
@@ -360,7 +396,7 @@ class GlowVacuumMapCard extends HTMLElement {
       }
     } catch (e) {
       this._error = (e && e.message) || String(e);
-      this._msg(`Kunne ikke hente kortet: ${this._error}`, true);
+      this._msg(tx("Kunne ikke hente kortet: {err}", { err: this._error }), true);
     } finally {
       this._loading = false;
     }
@@ -382,7 +418,7 @@ class GlowVacuumMapCard extends HTMLElement {
         return null;
       };
       const card = find(lv);
-      if (!card) throw new Error("Ingen Glow Floorplan på det dashboard");
+      if (!card) throw new Error(tx("Ingen Glow Floorplan på det dashboard"));
       const floors = card.floors || [{ name: "", rooms: card.rooms, devices: card.devices }];
       this._glow = { floors };
       this._calibrateGlow();
@@ -451,11 +487,13 @@ class GlowVacuumMapCard extends HTMLElement {
 
   _build() {
     const c = this._config;
-    const toggle = c.view_toggle === false ? "" : `<button class="viewbtn" title="Skift mellem 2D og 3D"><span data-v="2d">2D</span><span data-v="3d">3D</span></button>`;
+    setLang(c, this._hass);
+    this._builtLang = LANG;
+    const toggle = c.view_toggle === false ? "" : `<button class="viewbtn" title="${tx("Skift mellem 2D og 3D")}"><span data-v="2d">2D</span><span data-v="3d">3D</span></button>`;
     this.shadowRoot.innerHTML = `<style>${CSS}</style>
       <ha-card>
         ${c.title ? `<h1 class="card-header">${this._esc(c.title)}</h1>` : ""}
-        <div class="toolbar"><div class="info"></div><div class="spacer"></div><button class="btn reset" title="Nulstil visning" hidden>⟲</button>${toggle}</div>
+        <div class="toolbar"><div class="info"></div><div class="spacer"></div><button class="btn reset" title="${tx("Nulstil visning")}" hidden>⟲</button>${toggle}</div>
         <div class="msg" hidden></div>
         <div class="wrap"><canvas></canvas><div class="layer"></div><div class="tip" hidden></div></div>
         <div class="selbar" hidden></div>
@@ -513,9 +551,9 @@ class GlowVacuumMapCard extends HTMLElement {
     if (!moving && lr && lr.end) {
       const t = new Date(lr.end * 1000);
       const today = new Date().toDateString() === t.toDateString();
-      const when = today ? t.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" })
-        : t.toLocaleDateString("da-DK", { day: "numeric", month: "short" }) + " " + t.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
-      parts.push(`Sidst ${when}${lr.area_m2 ? ` · ${fmtNum(lr.area_m2)} m²` : ""}${lr.minutes != null ? ` · ${lr.minutes} min` : ""}`);
+      const when = today ? t.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })
+        : t.toLocaleDateString(locale(), { day: "numeric", month: "short" }) + " " + t.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
+      parts.push(`${tx("Sidst {when}", { when })}${lr.area_m2 ? ` · ${fmtNum(lr.area_m2)} m²` : ""}${lr.minutes != null ? ` · ${lr.minutes} min` : ""}`);
     }
     el.innerHTML = `<span class="dot${moving ? " on" : ""}"></span>${this._esc(parts.filter(Boolean).join(" · "))}`;
   }
@@ -668,8 +706,8 @@ class GlowVacuumMapCard extends HTMLElement {
     bar.hidden = false;
     const names = rooms.map((r) => r.name).join(", ");
     bar.innerHTML = `<span class="lbl">${this._esc(names)}</span>
-      <button class="btn go" data-m="vacuum">Støvsug</button><button class="btn go" data-m="mop">Mop</button>
-      <button class="btn go" data-m="both">Begge</button><button class="btn" data-m="x" title="Fravælg">✕</button>`;
+      <button class="btn go" data-m="vacuum">${tx("Støvsug")}</button><button class="btn go" data-m="mop">${tx("Mop")}</button>
+      <button class="btn go" data-m="both">${tx("Begge")}</button><button class="btn" data-m="x" title="${tx("Fravælg")}">✕</button>`;
     bar.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => this._startClean(b.dataset.m)));
   }
 
@@ -687,7 +725,7 @@ class GlowVacuumMapCard extends HTMLElement {
     } catch (e) {
       bar.querySelectorAll("button").forEach((b) => (b.disabled = false));
       const lbl = bar.querySelector(".lbl");
-      if (lbl) lbl.textContent = `Kunne ikke starte: ${(e && e.message) || e}`;
+      if (lbl) lbl.textContent = tx("Kunne ikke starte: {err}", { err: (e && e.message) || e });
     }
   }
 
@@ -701,9 +739,9 @@ class GlowVacuumMapCard extends HTMLElement {
     el.innerHTML = rows.map((p) => {
       const pc = Math.max(0, Math.min(100, Math.round(p.percent)));
       const cls = pc <= 10 ? "low" : pc <= 30 ? "mid" : "";
-      const left = p.hours != null ? ` · ${fmtNum(p.hours, 0)} t` : "";
+      const left = p.hours != null ? ` · ${tx("{n} t", { n: fmtNum(p.hours, 0) })}` : "";
       const ent = (p.entities && p.entities[0]) || "";
-      return `<div class="c" data-e="${this._esc(ent)}"><b>${this._esc(p.name)}</b><span class="pc">${pc} %${left}</span><div class="bar"><i class="${cls}" style="width:${pc}%"></i></div></div>`;
+      return `<div class="c" data-e="${this._esc(ent)}"><b>${this._esc(tx(p.name))}</b><span class="pc">${pc} %${left}</span><div class="bar"><i class="${cls}" style="width:${pc}%"></i></div></div>`;
     }).join("");
     el.querySelectorAll(".c").forEach((d) => d.addEventListener("click", () => {
       if (d.dataset.e) this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: d.dataset.e }, bubbles: true, composed: true }));
@@ -1032,7 +1070,8 @@ class GlowVacuumMapCard extends HTMLElement {
     if (this._proj) for (const o of obs) {
       const [cx, cy] = this._cell(o.x, o.y);
       const [sx, sy] = this._proj(cx, cy, 0);
-      html.push(`<div class="obs" data-l="${this._esc(o.label || "Forhindring")}" style="left:${sx.toFixed(1)}px;top:${sy.toFixed(1)}px" title="${this._esc(o.label || "Forhindring")}"><ha-icon icon="${obstacleIcon(o.label)}"></ha-icon></div>`);
+      const lab = tx(o.label || "Forhindring");
+      html.push(`<div class="obs" data-l="${this._esc(lab)}" style="left:${sx.toFixed(1)}px;top:${sy.toFixed(1)}px" title="${this._esc(lab)}"><ha-icon icon="${obstacleIcon(o.label)}"></ha-icon></div>`);
     }
     if (!g || !this._proj || !this._hass || this._config.glow_devices === "none") { this._setLayer(html); return; }
     const mode = this._config.glow_devices;
@@ -1085,26 +1124,30 @@ class GlowVacuumMapCardEditor extends HTMLElement {
     const sensors = Object.values(this._hass.states).filter((e) => e.entity_id.startsWith("sensor.") && e.attributes && "map_version" in e.attributes);
     const c = this._config;
     const opt = (v, l, cur) => `<option value="${v}" ${String(cur) === String(v) ? "selected" : ""}>${l}</option>`;
+    setLang(c, this._hass);
     this.innerHTML = `
       <style>.f{display:grid;gap:10px;padding:4px 0}.f label{display:grid;gap:4px;font:13px Helvetica,Arial,sans-serif}.f input,.f select{padding:8px;border-radius:8px;border:1px solid var(--divider-color,#ccc);background:var(--card-background-color);color:var(--primary-text-color)}</style>
       <div class="f">
-        <label>Kort (position-sensor)<select data-k="entity">${sensors.map((s) => opt(s.entity_id, s.attributes.friendly_name || s.entity_id, c.entity)).join("")}</select></label>
-        <label>Titel<input data-k="title" value="${c.title || ""}"></label>
-        <label>Standardvisning<select data-k="view">${opt("2d", "2D", c.view || "2d")}${opt("3d", "3D", c.view)}</select></label>
-        <label>Drej kortet<select data-k="rotate">${opt("auto", "Automatisk (som Glow-plantegningen)", c.rotate ?? "auto")}${[0, 90, 180, 270].map((v) => opt(v, v + "°", c.rotate ?? "auto")).join("")}</select></label>
-        <label>Væghøjde i 3D (m)<input type="number" step="0.1" min="0.2" max="2.5" data-k="wall_height" value="${c.wall_height ?? 0.8}"></label>
-        <label>Glow Floorplan-dashboard (vis enheder på kortet)<input data-k="glow_layout" placeholder="fx dashboard-forside" value="${c.glow_layout || ""}"></label>
-        <label>Glow-enheder<select data-k="glow_devices">${opt("active", "Kun dem der er tændt/kører", c.glow_devices || "active")}${opt("all", "Alle", c.glow_devices)}${opt("none", "Ingen", c.glow_devices)}</select></label>
+        <label>${tx("Kort (position-sensor)")}<select data-k="entity">${sensors.map((s) => opt(s.entity_id, s.attributes.friendly_name || s.entity_id, c.entity)).join("")}</select></label>
+        <label>${tx("Titel")}<input data-k="title" value="${c.title || ""}"></label>
+        <label>${tx("Standardvisning")}<select data-k="view">${opt("2d", "2D", c.view || "2d")}${opt("3d", "3D", c.view)}</select></label>
+        <label>${tx("Drej kortet")}<select data-k="rotate">${opt("auto", tx("Automatisk (som Glow-plantegningen)"), c.rotate ?? "auto")}${[0, 90, 180, 270].map((v) => opt(v, v + "°", c.rotate ?? "auto")).join("")}</select></label>
+        <label>${tx("Væghøjde i 3D (m)")}<input type="number" step="0.1" min="0.2" max="2.5" data-k="wall_height" value="${c.wall_height ?? 0.8}"></label>
+        <label>${tx("Glow Floorplan-dashboard (vis enheder på kortet)")}<input data-k="glow_layout" placeholder="${tx("fx dashboard-forside")}" value="${c.glow_layout || ""}"></label>
+        <label>${tx("Glow-enheder")}<select data-k="glow_devices">${opt("active", tx("Kun dem der er tændt/kører"), c.glow_devices || "active")}${opt("all", tx("Alle"), c.glow_devices)}${opt("none", tx("Ingen"), c.glow_devices)}</select></label>
+        <label>${tx("Sprog")}<select data-k="language">${opt("", tx("Automatisk (Home Assistants sprog)"), c.language || "")}${opt("da", "Dansk", c.language)}${opt("en", "English", c.language)}</select></label>
       </div>`;
     this.querySelectorAll("[data-k]").forEach((el) =>
       el.addEventListener("change", () => {
         const k = el.dataset.k;
         let v = el.value;
         if (k === "wall_height" || (k === "rotate" && v !== "auto")) v = Number(v);
+        if (k === "language") this._done = false;
         const cfg = { ...this._config };
         if (v === "" || v === undefined) delete cfg[k]; else cfg[k] = v;
         this._config = cfg;
         this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: cfg }, bubbles: true, composed: true }));
+        if (k === "language") this._render();
       }));
   }
 }
@@ -1113,6 +1156,6 @@ if (!customElements.get(GVM_TAG)) customElements.define(GVM_TAG, GlowVacuumMapCa
 if (!customElements.get(GVM_EDITOR_TAG)) customElements.define(GVM_EDITOR_TAG, GlowVacuumMapCardEditor);
 window.customCards = window.customCards || [];
 if (!window.customCards.find((c) => c.type === GVM_TAG))
-  window.customCards.push({ type: GVM_TAG, name: "Glow Vacuum Map", description: "Live kort over støvsugeren i 2D og 3D – fra Xiaomi-skyen", preview: false });
+  window.customCards.push({ type: GVM_TAG, name: "Glow Vacuum Map", description: "Live kort over støvsugeren i 2D og 3D (Xiaomi, Dreame, Roborock) · Live map of your robot vacuum in 2D and 3D", preview: false });
 console.info(`%c GLOW-VACUUM-MAP %c v${GVM_VERSION} `, "color:#fff;background:#2f7bff;font-weight:700", "color:#2f7bff;background:#2e3442");
 })();
