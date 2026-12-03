@@ -63,6 +63,7 @@ glow_layout: dashboard-forside   # optional: show Glow Floorplan devices on the 
 | `cleaned_width` | `300` | Width of that strip in mm |
 | `show_obstacles` | `true` | Obstacles the robot's camera has seen, as icons (tap one for its type) |
 | `show_consumables` | `true` | Bars for brushes, filter, mop … under the map |
+| `language` | auto | `da` or `en`; by default Home Assistant's language (Danish → Danish, otherwise English) |
 
 3D: drag to turn and tilt, pinch or scroll to zoom, shift-drag (or two fingers) to move, double-tap to reset. Tap the robot for its controls.
 

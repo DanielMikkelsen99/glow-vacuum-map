@@ -73,6 +73,16 @@ const CHROME = fs.existsSync("/usr/bin/google-chrome") ? { executablePath: "/usr
     // reselect one room for the screenshot
     tapRoom(room1);
     out.ids = [room0.id, room1.id];
+    // English: same card with Home Assistant in English
+    const el2 = document.createElement("glow-vacuum-map-card");
+    el2.setConfig({ entity: "sensor.x_pos", view: "2d" });
+    document.getElementById("c").appendChild(el2);
+    el2.hass = { ...hass, locale: { language: "en" } };
+    await new Promise((res) => setTimeout(res, 300));
+    el2._tap({ clientX: -999, clientY: -999 });
+    out.en = { info: el2.shadowRoot.querySelector(".info").textContent, cons: el2.shadowRoot.querySelector(".cons").textContent.replace(/\s+/g, " "),
+      title: el2.shadowRoot.querySelector(".viewbtn").title, obs: el2.shadowRoot.querySelector(".obs").title };
+    el2.remove();
     return out;
   }, MAP);
   await p.waitForTimeout(150);
@@ -81,7 +91,7 @@ const CHROME = fs.existsSync("/usr/bin/google-chrome") ? { executablePath: "/usr
   console.log(JSON.stringify(r, null, 1));
   const ok = r.hit0 === r.ids[0] && r.hit1 === r.ids[1] && r.calls.length === 1 && r.calls[0].s === "clean_rooms"
     && JSON.stringify(r.calls[0].data.rooms) === JSON.stringify(r.ids) && r.calls[0].data.mode === "both" && r.calls[0].data.entity_id === "sensor.x_pos"
-    && r.barAfter && r.obstacles === 2 && r.tip === "Sok" && r.cons.length === 2 && r.lowBar && /Sidst .*23,4 m² · 39 min/.test(r.info) && !errs.length;
+    && r.barAfter && r.obstacles === 2 && r.tip === "Sok" && r.cons.length === 2 && r.lowBar && /^.*Last /.test(r.en.info) && /Main brush/.test(r.en.cons) && /246 h/.test(r.en.cons) && r.en.title === "Switch between 2D and 3D" && r.en.obs === "Sock" && /Sidst .*23,4 m² · 39 min/.test(r.info) && !errs.length;
   if (errs.length) console.log("errors:", errs);
   console.log(ok ? "OK" : "FAIL");
   process.exit(ok ? 0 : 1);
