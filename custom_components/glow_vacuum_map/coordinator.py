@@ -44,6 +44,7 @@ from .const import (
     STATUS_PROP_EXCEPTIONS,
 )
 from . import consumables, dreame, roborock
+from .runs import RunLog
 from .mapdata import VacuumMap, decrypt_map, parse_payload, parse_position_prop, parse_room_names, path_area_m2
 
 _LOGGER = logging.getLogger(__name__)
@@ -84,6 +85,9 @@ class MapCoordinator(DataUpdateCoordinator[MapState]):
         self._run: dict | None = None
         self._was_active = False
         self._store: Store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.last_run")
+        # Every run of the last 24 hours, with times (for Glow Floorplan's timeline).
+        self.run_log = RunLog()
+        self._runs_store: Store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.runs")
         if self.model.startswith(("dreame.", "mova.", "trouver.", "roborock.", "rockrobo.")):
             self.status_prop = (2, 1, None)  # Dreame: active states listed in dreame.ACTIVE_STATES
         self.cloud: XiaomiCloud | None = None
@@ -166,9 +170,15 @@ class MapCoordinator(DataUpdateCoordinator[MapState]):
             self.last_run = await self._store.async_load()
         except Exception:  # noqa: BLE001
             self.last_run = None
+        try:
+            self.run_log = RunLog(await self._runs_store.async_load())
+        except Exception:  # noqa: BLE001
+            self.run_log = RunLog()
 
     def _track_run(self, s: MapState, now: float) -> None:
         """Notes when a cleaning starts and ends; keeps the path and the area of the last one."""
+        if self.run_log.update(s.active, s.robot, now):
+            self._runs_store.async_delay_save(self.run_log.stored, 30)
         path = list(s.vmap.path) if s.vmap else []
         if s.active and not self._was_active:
             self._run = {"start": now}
