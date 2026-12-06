@@ -67,7 +67,7 @@ class PositionSensor(GlowMapEntity, SensorEntity):
     _attr_translation_key = "position"
     _attr_icon = "mdi:map-marker-radius"
     # Live data that changes every few seconds: keep it out of the database.
-    _unrecorded_attributes = frozenset({"x", "y", "angle", "rooms", "path_tail", "charger", "map_version", "updated", "last_clean"})
+    _unrecorded_attributes = frozenset({"x", "y", "angle", "rooms", "path_tail", "charger", "map_version", "updated", "last_clean", "runs"})
 
     def __init__(self, coordinator: MapCoordinator) -> None:
         super().__init__(coordinator, "position")
@@ -103,5 +103,6 @@ class PositionSensor(GlowMapEntity, SensorEntity):
             "rooms": summ["rooms"],
             "path_tail": s.vmap.path[-PATH_TAIL:] if s.active else [],
             "last_clean": self.coordinator.last_run_summary(),
+            "runs": self.coordinator.run_log.runs(),
             "updated": round(s.updated),
         }

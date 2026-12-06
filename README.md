@@ -73,6 +73,7 @@ glow_layout: dashboard-forside   # optional: show Glow Floorplan devices on the 
 - `sensor.<name>_kort_position` — state is the room the robot is in; attributes `x`, `y` (mm), `angle`, `moving`, `rooms`, `path_tail`, `vacuum_entity`.
 - `sensor.<name>_<part>` — consumables found on the robot's own device (main brush, side brush, filter, mop, dust bag, sensors, detergent) as % left, with `hours_left`.
 - The position sensor's `last_clean` attribute: start, end, minutes and m² of the last cleaning.
+- The position sensor's `runs` attribute: every run of the last 24 hours as `[{start, end, points: [[x, y, t], ...]}]` (mm, Unix seconds; `end` is null while it runs). [Glow Floorplan](https://github.com/DanielMikkelsen99/glow-floorplan-card)'s timeline draws and replays them. Kept by the integration itself, not in Home Assistant's database; older runs are dropped.
 - Action `glow_vacuum_map.refresh` fetches the map now.
 - Action `glow_vacuum_map.clean_rooms` cleans rooms: `entity_id` (the position sensor, optional with one robot), `rooms` (robot room ids, as in the `rooms` attribute) and `mode` (`vacuum`, `mop` or `both`). The integration sends the command itself: MIoT through the Xiaomi/Dreame cloud, the Roborock cloud, or through the Dreame Vacuum / Roborock integration when the map comes from a bridge.
 
