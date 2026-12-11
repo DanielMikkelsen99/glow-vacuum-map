@@ -1,0 +1,29 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check versions match tag
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          grep -q "\"version\": \"$TAG\"" custom_components/glow_vacuum_map/manifest.json || { echo "manifest.json version != $GITHUB_REF_NAME"; exit 1; }
+          grep -q "VERSION = \"$TAG\"" custom_components/glow_vacuum_map/const.py || { echo "const.py VERSION != $GITHUB_REF_NAME"; exit 1; }
+          grep -q "VERSION = \"$TAG\"" custom_components/glow_vacuum_map/frontend/glow-vacuum-map-card.js || { echo "glow-vacuum-map-card.js VERSION != $GITHUB_REF_NAME"; exit 1; }
+      - name: Zip the integration for HACS (counted as a download on each install)
+        run: |
+          cd custom_components/glow_vacuum_map
+          zip -r "$GITHUB_WORKSPACE/glow_vacuum_map.zip" . -x '*__pycache__*'
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: glow_vacuum_map.zip
+          generate_release_notes: true

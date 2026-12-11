@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "glow_vacuum_map"
-VERSION = "0.5.0"
+VERSION = "0.6.1"
 NAME = "Glow Vacuum Map"
 
 CONF_SESSION = "session"
