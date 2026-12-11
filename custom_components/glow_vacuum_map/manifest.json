@@ -1,6 +1,11 @@
 {
   "domain": "glow_vacuum_map",
   "name": "Glow Vacuum Map",
+  "after_dependencies": [
+    "vacuum",
+    "dreame_vacuum",
+    "roborock"
+  ],
   "codeowners": [
     "@DanielMikkelsen99"
   ],
@@ -9,11 +14,6 @@
     "http",
     "frontend",
     "websocket_api"
-  ],
-  "after_dependencies": [
-    "vacuum",
-    "dreame_vacuum",
-    "roborock"
   ],
   "documentation": "https://github.com/DanielMikkelsen99/glow-vacuum-map",
   "integration_type": "device",
