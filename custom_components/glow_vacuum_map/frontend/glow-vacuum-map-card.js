@@ -8,7 +8,7 @@
  */
 
 (() => {
-const GVM_VERSION = "0.5.0";
+const GVM_VERSION = "0.6.1";
 const GVM_TAG = "glow-vacuum-map-card";
 const GVM_EDITOR_TAG = "glow-vacuum-map-card-editor";
 
