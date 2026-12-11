@@ -13,8 +13,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      # Pillow and cryptography ship with Home Assistant; the tests need nothing else.
-      - run: pip install pillow cryptography
+      # Pillow, cryptography and numpy ship with Home Assistant; the tests need nothing else.
+      - run: pip install pillow cryptography numpy
       - name: Run the tests
         run: |
           for t in tests/test_*.py; do
