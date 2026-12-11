@@ -27,6 +27,10 @@ Viomi, Roidmi and Ecovacs are not supported yet. Roborock's newest Q7/Q10 "B01" 
 
 ## Install
 
+[![Open your Home Assistant instance and open this repository in the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=DanielMikkelsen99&repository=glow-vacuum-map&category=integration)
+
+Or by hand:
+
 1. Marketplace (HACS) → ⋮ → Custom repositories → `DanielMikkelsen99/glow-vacuum-map`, type *Integration* → Download → restart Home Assistant.
 2. Settings → Devices & services → Add integration → **Glow Vacuum Map**.
 3. Log in: reuse the login of an existing Xiaomi Cloud Map Extractor entry, username/password, or the QR code. Xiaomi often e-mails a code the first time; type it in. For a robot in the Roborock app or the Dreamehome / MOVAhome app pick that option instead (the Roborock or Dreame Vacuum integration must be set up first).
