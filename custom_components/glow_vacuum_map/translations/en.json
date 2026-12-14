@@ -9,7 +9,11 @@
       "cannot_connect": "The QR login did not complete. Try again.",
       "reauth_successful": "Logged in again.",
       "no_dreame_vacuum": "Install and set up the Dreame Vacuum integration (github.com/Tasshack/dreame-vacuum) with your Dreamehome or MOVAhome account first, then try again.",
-      "no_roborock": "Set up Home Assistant's Roborock integration with your Roborock account first (Settings → Devices & services → Add integration → Roborock), then try again."
+      "no_roborock": "Set up Home Assistant's Roborock integration with your Roborock account first (Settings → Devices & services → Add integration → Roborock), then try again.",
+      "roborock_not_loaded": "Home Assistant's Roborock integration is set up but not running (state: {state}). Open Settings → Devices & services → Roborock, fix the error there (often: log in again), then try again.",
+      "roborock_custom": "The Roborock integration that is installed is not Home Assistant's built-in one (probably a custom version from HACS). Remove the custom Roborock integration in HACS, restart Home Assistant, set up the built-in Roborock integration, then try again.",
+      "roborock_no_map": "Home Assistant's Roborock integration found these robots, but it does not give out a map for them: {robots}. Newer models (Q7/Q10 series) and the Dyad/Zeo devices are not supported yet. If the robot is also in the Xiaomi Home app, log in with your Xiaomi account instead.",
+      "roborock_no_robots": "Home Assistant's Roborock integration is running but has no robots. Check that the robot is in the Roborock account you logged in with and is not disabled, reload the integration, then try again."
     },
     "error": {
       "cloud_login_error": "Could not log in. Check e-mail/phone/ID and password.",

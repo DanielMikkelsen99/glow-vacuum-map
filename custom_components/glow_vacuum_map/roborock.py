@@ -30,6 +30,60 @@ B_OBSTACLES, B_OBSTACLES_PHOTO = 13, 15  # the "ignored" variants (14, 16) are l
 ACTIVE_STATES = (1, 4, 5, 6, 7, 11, 15, 16, 17, 18, 26)
 
 
+# ---------------------------------------------------------------- Home Assistant's Roborock integration
+# Duck-typed, so this file keeps no Home Assistant imports. Home Assistant has changed the
+# shape of the Roborock entry's runtime_data several times:
+#   * 2024-2025: a dataclass with a `v1` list (and `a01`);
+#   * 2025.10+: RoborockCoordinators, a registry keyed by DUID with `v1`, `a01`,
+#     `b01_q7`, `b01_q10` properties and `values()`.
+# Only v1 robots carry the map (properties_api); Q7/Q10 (B01) and Dyad/Zeo (A01) do not.
+
+
+def all_coordinators(runtime_data: Any) -> list:
+    """Every device coordinator in a Roborock entry's runtime_data, whatever its shape."""
+    if runtime_data is None:
+        return []
+    values = getattr(runtime_data, "values", None)
+    if callable(values):
+        try:
+            return list(values())
+        except Exception:  # noqa: BLE001
+            pass
+    out: list = []
+    for name in ("v1", "a01", "b01", "b01_q7", "b01_q10"):
+        try:
+            out.extend(getattr(runtime_data, name, None) or [])
+        except Exception:  # noqa: BLE001
+            continue
+    if not out and isinstance(runtime_data, (list, tuple)):
+        out = list(runtime_data)
+    return out
+
+
+def map_coordinators(runtime_data: Any) -> list:
+    """The coordinators that can deliver a map: those with a properties_api (v1 robots)."""
+    return [c for c in all_coordinators(runtime_data) if getattr(c, "properties_api", None) is not None]
+
+
+def coordinator_duid(c: Any) -> str | None:
+    duid = getattr(c, "duid", None)
+    if duid is None:
+        dev = getattr(c, "device", None) or getattr(c, "_device", None)
+        duid = getattr(dev, "duid", None)
+    return str(duid) if duid else None
+
+
+def coordinator_label(c: Any) -> tuple[str, str]:
+    """(name, model) of a coordinator's robot, as well as it can be told."""
+    dev = getattr(c, "device", None) or getattr(c, "_device", None)
+    info = getattr(c, "device_info", None) or {}
+    get = info.get if isinstance(info, dict) else (lambda *_: None)
+    name = getattr(dev, "name", None) or get("name") or coordinator_duid(c) or "Roborock"
+    product = getattr(dev, "product", None)
+    model = getattr(product, "model", None) or get("model") or "roborock.vacuum"
+    return str(name), str(model)
+
+
 def _u16(b: bytes, o: int) -> int:
     return struct.unpack_from("<H", b, o)[0]
 
