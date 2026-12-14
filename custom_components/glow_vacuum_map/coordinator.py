@@ -470,8 +470,8 @@ class MapCoordinator(DataUpdateCoordinator[MapState]):
         entry = self.hass.config_entries.async_get_entry(self.entry.data[CONF_BRIDGE_ENTRY])
         coords = getattr(entry, "runtime_data", None) if entry else None
         coord = None
-        for c in (getattr(coords, "v1", None) or []):
-            if getattr(c, "duid", None) == self.entry.data[CONF_DUID]:
+        for c in roborock.map_coordinators(coords):
+            if roborock.coordinator_duid(c) == str(self.entry.data[CONF_DUID]):
                 coord = c
         api = getattr(coord, "properties_api", None)
         if api is None:

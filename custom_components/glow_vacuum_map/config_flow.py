@@ -27,6 +27,7 @@ from homeassistant.helpers.selector import (
     SelectSelectorMode,
 )
 
+from . import roborock
 from .cloud import (
     CaptchaRequired,
     CloudDevice,
@@ -96,21 +97,48 @@ class GlowVacuumMapFlow(ConfigFlow, domain=DOMAIN):
 
     # ------------------------------------------------------------------ Roborock app
 
-    def _roborock_robots(self) -> list[dict[str, str]]:
-        out = []
-        for e in self.hass.config_entries.async_loaded_entries(ROBOROCK_DOMAIN):
-            for c in getattr(getattr(e, "runtime_data", None), "v1", None) or []:
-                dev = getattr(c, "device", None) or getattr(c, "_device", None)
-                name = getattr(dev, "name", None) or getattr(getattr(c, "device_info", None), "get", lambda *_: None)("name") or c.duid
-                product = getattr(dev, "product", None)
-                out.append({"entry": e.entry_id, "duid": c.duid, "name": str(name), "model": str(getattr(product, "model", "") or "roborock.vacuum")})
-        return out
+    def _roborock_robots(self) -> tuple[list[dict[str, str]], str | None, dict[str, str]]:
+        """Robots with a map in Home Assistant's Roborock integration.
+
+        Returns (robots, abort reason, placeholders); the reason says why the list is empty.
+        """
+        entries = self.hass.config_entries.async_entries(ROBOROCK_DOMAIN)
+        if not entries:
+            return [], "no_roborock", {}
+        loaded = self.hass.config_entries.async_loaded_entries(ROBOROCK_DOMAIN)
+        if not loaded:
+            states = ", ".join(sorted({str(getattr(e.state, "value", e.state)) for e in entries}))
+            return [], "roborock_not_loaded", {"state": states}
+        out: list[dict[str, str]] = []
+        others: list[str] = []
+        no_runtime = True
+        for e in loaded:
+            data = getattr(e, "runtime_data", None)
+            if data is None:
+                continue
+            no_runtime = False
+            for c in roborock.all_coordinators(data):
+                duid = roborock.coordinator_duid(c)
+                name, model = roborock.coordinator_label(c)
+                if duid and getattr(c, "properties_api", None) is not None:
+                    out.append({"entry": e.entry_id, "duid": duid, "name": name, "model": model})
+                else:
+                    others.append(f"{name} ({model})")
+        if out:
+            return out, None, {}
+        if no_runtime:
+            # A custom Roborock integration from HACS (stored in hass.data) replaces the built-in one.
+            return [], "roborock_custom", {}
+        if others:
+            return [], "roborock_no_map", {"robots": ", ".join(others)}
+        return [], "roborock_no_robots", {}
 
     async def async_step_roborock_bridge(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Robots in the Roborock app: read the map from Home Assistant's own Roborock integration."""
-        robots = self._roborock_robots()
+        robots, reason, placeholders = self._roborock_robots()
         if not robots:
-            return self.async_abort(reason="no_roborock")
+            _LOGGER.warning("Roborock setup stopped: %s %s", reason, placeholders)
+            return self.async_abort(reason=reason or "no_roborock", description_placeholders=placeholders)
         if user_input is None and len(robots) > 1:
             opts = [SelectOptionDict(value=r["duid"], label=f"{r['name']} — {r['model']}") for r in robots]
             return self.async_show_form(
