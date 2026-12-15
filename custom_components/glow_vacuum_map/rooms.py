@@ -44,8 +44,13 @@ def coverage(vmap: VacuumMap, path: list[list[float]], width_mm: float = STRIP_M
 
 
 def room_key(vmap: VacuumMap, room: Any) -> str:
-    """Room ids repeat between maps (floors), so the map is part of the key."""
-    return f"{vmap.map_id}_{room.id}"
+    """Room ids repeat between saved maps (floors), so the map's number is part of the key.
+
+    Some robots give a timestamp instead, which changes when the map is made anew;
+    those maps share one number, so a room keeps its sensor and its history.
+    """
+    slot = vmap.map_id if 0 <= vmap.map_id < 1000 else 0
+    return f"{slot}_{room.id}"
 
 
 class RoomLog:

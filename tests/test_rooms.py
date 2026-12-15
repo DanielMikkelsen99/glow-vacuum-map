@@ -61,6 +61,11 @@ def test_newer_run_wins_and_store_round_trip():
     assert [r["end"] for r in log.data.values()] == [9000]
 
 
+def test_key_per_floor_but_not_per_timestamp():
+    key = lambda map_id: rooms.room_key(types.SimpleNamespace(map_id=map_id), HALL)  # noqa: E731
+    assert key(1) != key(2) and key(1795953853) == key(1796000000)
+
+
 def test_empty_path():
     assert rooms.coverage(VMAP, []) == {} and not rooms.RoomLog().add_run(VMAP, run([]))
 
