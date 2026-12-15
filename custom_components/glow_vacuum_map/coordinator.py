@@ -74,6 +74,7 @@ class MapCoordinator(DataUpdateCoordinator[MapState]):
         self._room_names_at = 0.0
         self._state = MapState()
         self._idle_fetches = 0
+        self.skip_next_reload = False
         self.source: str = entry.data.get(CONF_SOURCE, "cloud")
         self.is_dreame = self.model.startswith(("dreame.", "mova.", "trouver.")) or self.source == SOURCE_BRIDGE
         self.is_roborock = self.model.startswith(("roborock.", "rockrobo.")) or self.source == SOURCE_ROBOROCK
@@ -151,7 +152,11 @@ class MapCoordinator(DataUpdateCoordinator[MapState]):
 
     async def _persist_session(self) -> None:
         data = {**self.entry.data, CONF_SESSION: self.cloud.export().as_dict()}
-        self.hass.config_entries.async_update_entry(self.entry, data=data)
+        # Saving the new session is not a settings change: reloading here would drop
+        # this coordinator in the middle of an update and lose a cleaning in progress.
+        self.skip_next_reload = True
+        if not self.hass.config_entries.async_update_entry(self.entry, data=data):
+            self.skip_next_reload = False  # nothing changed, so no listener is called
 
     async def _with_login(self, coro_fn):
         try:

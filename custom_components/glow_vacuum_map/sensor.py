@@ -14,6 +14,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .const import place_name
 from .coordinator import MapCoordinator
 from .entity import GlowMapEntity
 
@@ -80,8 +81,8 @@ class PositionSensor(GlowMapEntity, SensorEntity):
         if s.room:
             return s.room.name
         if s.vmap.charger and s.robot and abs(s.robot["x"] - s.vmap.charger["x"]) + abs(s.robot["y"] - s.vmap.charger["y"]) < 300:
-            return "Ladestation"
-        return "Ukendt"
+            return place_name(self.hass.config.language, "charger")
+        return place_name(self.hass.config.language, "unknown")
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:

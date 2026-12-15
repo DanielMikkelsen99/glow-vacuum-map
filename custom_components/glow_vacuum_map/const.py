@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "glow_vacuum_map"
-VERSION = "0.6.2"
+VERSION = "0.6.3"
 NAME = "Glow Vacuum Map"
 
 CONF_SESSION = "session"
@@ -68,5 +68,17 @@ STATUS_PROP_EXCEPTIONS = {
 STATUS_PROP_DEFAULT = (2, 1, (0, 1, 2, 4, 8, 10))
 
 SUPPORTED_PREFIXES = ("xiaomi.vacuum.", "dreame.vacuum.", "mova.vacuum.", "trouver.vacuum.", "roborock.vacuum.", "rockrobo.vacuum.")
+
+# States of the position sensor when the robot is in no named room.
+PLACES = {
+    "en": {"charger": "Charging station", "unknown": "Unknown"},
+    "da": {"charger": "Ladestation", "unknown": "Ukendt"},
+}
+
+
+def place_name(language: str | None, key: str) -> str:
+    """`key` in Home Assistant's language (English when it is not translated)."""
+    return PLACES.get((language or "en").split("-")[0].lower(), PLACES["en"])[key]
+
 
 FRONTEND_URL = f"/{DOMAIN}/glow-vacuum-map-card.js"
