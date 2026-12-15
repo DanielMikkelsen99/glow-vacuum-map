@@ -27,6 +27,15 @@ def _coordinator(hass: HomeAssistant, entity_id: str | None, entry_id: str | Non
     return entries[0].runtime_data if entries else None
 
 
+def _map_entities(hass: HomeAssistant, coord) -> tuple[str | None, str | None]:
+    """The position sensor and the map image. The robot has more sensors, so look them up by id."""
+    ereg = er.async_get(hass)
+    return (
+        ereg.async_get_entity_id("sensor", DOMAIN, f"{coord.did}_position"),
+        ereg.async_get_entity_id("image", DOMAIN, f"{coord.did}_map"),
+    )
+
+
 @websocket_api.websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/map",
@@ -41,21 +50,22 @@ def ws_map(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg:
         connection.send_error(msg["id"], "not_found", "No Glow Vacuum Map for that entity")
         return
     out = coord.card_payload()
-    for x in er.async_entries_for_config_entry(er.async_get(hass), coord.entry.entry_id):
-        if x.domain in ("sensor", "image"):
-            out[f"{x.domain}_entity"] = x.entity_id
+    position, image = _map_entities(hass, coord)
+    if position:
+        out["sensor_entity"] = position
+    if image:
+        out["image_entity"] = image
     connection.send_result(msg["id"], out)
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/list"})
 @callback
 def ws_list(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    ereg = er.async_get(hass)
     out = []
     for e in hass.config_entries.async_loaded_entries(DOMAIN):
-        ents = {x.domain: x.entity_id for x in er.async_entries_for_config_entry(ereg, e.entry_id)}
+        position, image = _map_entities(hass, e.runtime_data)
         out.append({"entry_id": e.entry_id, "title": e.title, "vacuum_entity": e.runtime_data.vacuum_entity,
-                    "position_entity": ents.get("sensor"), "image_entity": ents.get("image")})
+                    "position_entity": position, "image_entity": image})
     connection.send_result(msg["id"], out)
 
 

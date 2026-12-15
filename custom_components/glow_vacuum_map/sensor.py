@@ -6,9 +6,10 @@ floor plan and to calibrate the two coordinate systems from the room names.
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Any
 
-from homeassistant.components.sensor import SensorEntity, SensorStateClass
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.const import PERCENTAGE
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
@@ -17,6 +18,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .const import place_name
 from .coordinator import MapCoordinator
 from .entity import GlowMapEntity
+from .rooms import room_key
 
 PATH_TAIL = 80
 
@@ -36,6 +38,41 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
 
     _parts()
     entry.async_on_unload(coord.async_add_listener(_parts))
+    rooms: set[str] = set()
+
+    @callback
+    def _rooms() -> None:
+        # One sensor per room, also for rooms (or maps) that turn up later.
+        vmap = coord.data.vmap if coord.data else None
+        new = [(room_key(vmap, r), r.name) for r in vmap.rooms if room_key(vmap, r) not in rooms] if vmap else []
+        if new:
+            rooms.update(key for key, _ in new)
+            async_add_entities(RoomCleanedSensor(coord, key, name) for key, name in new)
+
+    _rooms()
+    entry.async_on_unload(coord.async_add_listener(_rooms))
+
+
+class RoomCleanedSensor(GlowMapEntity, SensorEntity):
+    """When a room was last cleaned (the end of that run)."""
+
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_translation_key = "room_cleaned"
+    _attr_icon = "mdi:broom"
+
+    def __init__(self, coordinator: MapCoordinator, key: str, room: str) -> None:
+        super().__init__(coordinator, f"room_{key}_cleaned")
+        self.key = key
+        self._attr_translation_placeholders = {"room": room}
+
+    @property
+    def native_value(self) -> datetime | None:
+        last = self.coordinator.room_log.data.get(self.key)
+        return datetime.fromtimestamp(last["end"], timezone.utc).replace(microsecond=0) if last else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"coverage": (self.coordinator.room_log.data.get(self.key) or {}).get("coverage")}
 
 
 class ConsumableSensor(GlowMapEntity, SensorEntity):

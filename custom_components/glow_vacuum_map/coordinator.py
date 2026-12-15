@@ -44,6 +44,7 @@ from .const import (
     STATUS_PROP_EXCEPTIONS,
 )
 from . import consumables, dreame, roborock
+from .rooms import RoomLog
 from .runs import RunLog
 from .mapdata import VacuumMap, decrypt_map, parse_payload, parse_position_prop, parse_room_names, path_area_m2
 
@@ -85,10 +86,14 @@ class MapCoordinator(DataUpdateCoordinator[MapState]):
         self.last_run: dict | None = None
         self._run: dict | None = None
         self._was_active = False
+        self._rooms_seeded = False
         self._store: Store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.last_run")
         # Every run of the last 24 hours, with times (for Glow Floorplan's timeline).
         self.run_log = RunLog()
         self._runs_store: Store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.runs")
+        # When each room was last cleaned.
+        self.room_log = RoomLog()
+        self._rooms_store: Store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.rooms")
         if self.model.startswith(("dreame.", "mova.", "trouver.", "roborock.", "rockrobo.")):
             self.status_prop = (2, 1, None)  # Dreame: active states listed in dreame.ACTIVE_STATES
         self.cloud: XiaomiCloud | None = None
@@ -179,6 +184,23 @@ class MapCoordinator(DataUpdateCoordinator[MapState]):
             self.run_log = RunLog(await self._runs_store.async_load())
         except Exception:  # noqa: BLE001
             self.run_log = RunLog()
+        try:
+            self.room_log = RoomLog(await self._rooms_store.async_load())
+        except Exception:  # noqa: BLE001
+            self.room_log = RoomLog()
+
+    def _note_rooms(self, vmap: VacuumMap | None) -> None:
+        """Works out in the background which rooms the last run cleaned."""
+        if vmap is None or not self.last_run or not self.last_run.get("path"):
+            return
+        run = self.last_run
+
+        async def _work() -> None:
+            if await self.hass.async_add_executor_job(self.room_log.add_run, vmap, run):
+                self._rooms_store.async_delay_save(lambda: self.room_log.data, 5)
+                self.async_update_listeners()
+
+        self.entry.async_create_background_task(self.hass, _work(), f"{DOMAIN} rooms cleaned")
 
     def _track_run(self, s: MapState, now: float) -> None:
         """Notes when a cleaning starts and ends; keeps the path and the area of the last one."""
@@ -195,10 +217,17 @@ class MapCoordinator(DataUpdateCoordinator[MapState]):
                              "area_m2": path_area_m2(p), "path": p}
             self._run = None
             self._store.async_delay_save(lambda: self.last_run, 5)
+            self._note_rooms(s.vmap)
         elif not s.active and self.last_run and now - self.last_run.get("end", 0) < 180 and len(path) > len(self.last_run.get("path") or []):
             # The final map often arrives a little after the robot reports it is done.
             self.last_run = {**self.last_run, "path": path, "area_m2": path_area_m2(path)}
             self._store.async_delay_save(lambda: self.last_run, 5)
+            self._note_rooms(s.vmap)
+        elif not self._rooms_seeded and s.vmap is not None and not s.active:
+            # After an upgrade: the last run from before this version counts too.
+            self._note_rooms(s.vmap)
+        if s.vmap is not None:
+            self._rooms_seeded = True
         self._was_active = s.active
 
     def last_run_summary(self) -> dict | None:
