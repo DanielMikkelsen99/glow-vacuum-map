@@ -76,6 +76,7 @@ glow_layout: dashboard-forside   # optional: show Glow Floorplan devices on the 
 - `image.<name>_kort` — the map as PNG (options: scale, rotation, names, dark).
 - `sensor.<name>_kort_position` — state is the room the robot is in; attributes `x`, `y` (mm), `angle`, `moving`, `rooms`, `path_tail`, `vacuum_entity`.
 - `sensor.<name>_<part>` — consumables found on the robot's own device (main brush, side brush, filter, mop, dust bag, sensors, detergent) as % left, with `hours_left`.
+- `sensor.<name>_kort_<room>_last_cleaned` — one per room: when it was last cleaned (the end of that run), with `coverage` (% of the floor). A room counts when the robot has covered at least half of it, so driving through does not count. Unknown until the robot has cleaned the room. The names follow the room names in the robot's app.
 - The position sensor's `last_clean` attribute: start, end, minutes and m² of the last cleaning.
 - The position sensor's `runs` attribute: every run of the last 24 hours as `[{start, end, points: [[x, y, t], ...]}]` (mm, Unix seconds; `end` is null while it runs). [Glow Floorplan](https://github.com/DanielMikkelsen99/glow-floorplan-card)'s timeline draws and replays them. Kept by the integration itself, not in Home Assistant's database; older runs are dropped.
 - Action `glow_vacuum_map.refresh` fetches the map now.
@@ -87,6 +88,23 @@ data:
   entity_id: sensor.x20_pro_kort_position
   rooms: [8, 19]
   mode: both
+```
+
+Clean the kitchen when it has not been done for four days:
+
+```yaml
+triggers:
+  - trigger: time
+    at: "10:00:00"
+conditions:
+  - condition: template
+    value_template: >
+      {{ now() - states('sensor.x20_pro_kort_kitchen_last_cleaned') | as_datetime(now()) > timedelta(days=4) }}
+actions:
+  - action: glow_vacuum_map.clean_rooms
+    data:
+      entity_id: sensor.x20_pro_kort_position
+      rooms: [19]
 ```
 
 ## How it works
@@ -105,6 +123,7 @@ python3 tests/test_mapdata.py     # Xiaomi: decryption, parser, PNG (needs Pillo
 python3 tests/test_dreame.py      # Dreame: encrypted files, v3 layout, the Dreame Vacuum bridge (numpy)
 python3 tests/test_roborock.py    # Roborock: RRMap blocks, rooms, room names
 python3 tests/test_obstacles.py   # obstacles in all three map formats, cleaned area
+python3 tests/test_rooms.py       # which rooms a run has cleaned
 python3 tests/test_consumables.py # brushes, filter … from the robot's sensors
 python3 tests/test_commands.py    # room-cleaning commands per brand
 node tests/js/card.test.js        # the card in headless Chrome (Playwright)

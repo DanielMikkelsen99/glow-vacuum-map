@@ -119,6 +119,14 @@
     "sensor": {
       "position": {
         "name": "Position"
+      },
+      "room_cleaned": {
+        "name": "{room} sidst rengjort",
+        "state_attributes": {
+          "coverage": {
+            "name": "Andel af gulvet"
+          }
+        }
       }
     }
   },
