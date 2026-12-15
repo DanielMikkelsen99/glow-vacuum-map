@@ -90,11 +90,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: GlowMapConfigEntry) -> b
             coordinator.vacuum_state_changed()
 
         entry.async_on_unload(async_track_state_change_event(hass, [vac], _changed))
+    coordinator.skip_next_reload = False  # a session saved before this point was heard by nobody
     entry.async_on_unload(entry.add_update_listener(_options_updated))
     return True
 
 
 async def _options_updated(hass: HomeAssistant, entry: GlowMapConfigEntry) -> None:
+    """Reload when the settings change, but not when the coordinator only saved a new login session."""
+    if entry.runtime_data.skip_next_reload:
+        entry.runtime_data.skip_next_reload = False
+        return
     await hass.config_entries.async_reload(entry.entry_id)
 
 
