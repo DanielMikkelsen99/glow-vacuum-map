@@ -38,6 +38,8 @@ special |= {n: type(n, (Exception,), {}) for n in ("UpdateFailed", "ConfigEntryA
 special["callback"] = lambda func: func
 sys.meta_path.insert(0, FakeHomeAssistant())
 
+for name in [m for m in sys.modules if m.split(".")[0] == "glow_vacuum_map"]:
+    del sys.modules[name]  # other tests register a bare package
 gvm = importlib.import_module("glow_vacuum_map")
 const = importlib.import_module("glow_vacuum_map.const")
 
