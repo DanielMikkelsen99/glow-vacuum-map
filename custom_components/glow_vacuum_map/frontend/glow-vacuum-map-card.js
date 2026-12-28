@@ -913,7 +913,6 @@ class GlowVacuumMapCard extends HTMLElement {
     let path = m.path || [];
     const lrp = this._data.last_run && this._data.last_run.path;
     if (!live && Array.isArray(lrp) && lrp.length > 1) path = lrp;
-    if (st && st.attributes.moving && Array.isArray(st.attributes.path_tail) && st.attributes.path_tail.length) path = path.concat(st.attributes.path_tail);
     if (this._config.show_cleaned !== false && path.length > 1) {
       // the strip the robot has cleaned: ~30 cm wide along its path
       ctx.beginPath();

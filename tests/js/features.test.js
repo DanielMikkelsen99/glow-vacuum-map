@@ -82,6 +82,17 @@ const CHROME = fs.existsSync("/usr/bin/google-chrome") ? { executablePath: "/usr
     el2._tap({ clientX: -999, clientY: -999 });
     out.en = { info: el2.shadowRoot.querySelector(".info").textContent, cons: el2.shadowRoot.querySelector(".cons").textContent.replace(/\s+/g, " "),
       title: el2.shadowRoot.querySelector(".viewbtn").title, obs: el2.shadowRoot.querySelector(".obs").title };
+    // while cleaning: the route is drawn, and path_tail (the end of it again) adds no line
+    const route = [[0, 0], [0, 1500], [3000, 1500], [3000, 500]].map(([x, y]) => [robot.x + x, robot.y + y]);
+    el2._robot = () => {}; // its pulse ring is animated
+    const live = (path, tail) => {
+      el2._data = { ...el2._data, map: { ...el2._data.map, path } };
+      const st = states["sensor.x_pos"];
+      el2._hass = { ...hass, states: { ...states, "sensor.x_pos": { ...st, attributes: { ...st.attributes, moving: true, path_tail: tail } } } };
+      el2._render();
+      return el2.shadowRoot.querySelector("canvas").toDataURL();
+    };
+    out.tail = live(route, route.slice(1)) === live(route, []) && live(route, []) !== live([], []);
     el2.remove();
     return out;
   }, MAP);
@@ -91,7 +102,7 @@ const CHROME = fs.existsSync("/usr/bin/google-chrome") ? { executablePath: "/usr
   console.log(JSON.stringify(r, null, 1));
   const ok = r.hit0 === r.ids[0] && r.hit1 === r.ids[1] && r.calls.length === 1 && r.calls[0].s === "clean_rooms"
     && JSON.stringify(r.calls[0].data.rooms) === JSON.stringify(r.ids) && r.calls[0].data.mode === "both" && r.calls[0].data.entity_id === "sensor.x_pos"
-    && r.barAfter && r.obstacles === 2 && r.tip === "Sok" && r.cons.length === 2 && r.lowBar && /^.*Last /.test(r.en.info) && /Main brush/.test(r.en.cons) && /246 h/.test(r.en.cons) && r.en.title === "Switch between 2D and 3D" && r.en.obs === "Sock" && /Sidst .*23,4 m² · 39 min/.test(r.info) && !errs.length;
+    && r.barAfter && r.obstacles === 2 && r.tip === "Sok" && r.cons.length === 2 && r.lowBar && /^.*Last /.test(r.en.info) && /Main brush/.test(r.en.cons) && /246 h/.test(r.en.cons) && r.en.title === "Switch between 2D and 3D" && r.en.obs === "Sock" && /Sidst .*23,4 m² · 39 min/.test(r.info) && r.tail && !errs.length;
   if (errs.length) console.log("errors:", errs);
   console.log(ok ? "OK" : "FAIL");
   process.exit(ok ? 0 : 1);
