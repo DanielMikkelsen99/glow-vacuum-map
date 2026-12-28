@@ -112,6 +112,7 @@ const PAIRS = "Living room → Living · Hallway → Hall · Bathroom → WC · 
       if (phase3d && v._view !== "3d") { v._view = "3d"; v._cam = null; v._syncButtons(); v._resize(); }
       if (phase3d) v._cam = { yaw: v._rotation() + yaw, pitch: 48, zoom: 1.05, panX: 0, panY: 0 };
       v.hass = h;
+      v._data.map.path = tail;
       v._pose = { from: { x: r.x, y: r.y, a: r.a }, to: { x: r.x, y: r.y, a: r.a }, t0: 0 };
       v._render();
     }, { r, tail: ROUTE.slice(Math.max(0, i - 30), i + 1).map((q) => [q.x, q.y]), cap, pairs: phase3d ? "" : PAIRS,
